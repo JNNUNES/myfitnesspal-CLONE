@@ -50,7 +50,7 @@ export function createSupabase(url: string, publishableKey: string): DataSource 
       check(await client.from('goals').upsert(goal));
     },
     async searchFoods(query) {
-      return unwrap<Food[]>(await client.rpc('search_foods', { query }).select(FOOD));
+      return unwrap<unknown>(await client.rpc('search_foods', { query }).select(FOOD)) as Food[];
     },
     async recentFoods() {
       const rows = unwrap<unknown>(
