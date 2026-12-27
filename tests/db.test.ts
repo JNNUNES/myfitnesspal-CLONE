@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { before, test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import { unaccent } from '@electric-sql/pglite/contrib/unaccent';
+
+const ANA = '00000000-0000-4000-8000-00000000000a';
+const BIA = '00000000-0000-4000-8000-00000000000b';
+const RICE = '00000000-0000-4000-8000-0000000000f1';
+const DENIED = { code: '42501' };
+const CHECK = { code: '23514' };
+
+const db = new PGlite({ extensions: { unaccent } });
+
+/** Executa como uma pessoa logada (ou visitante, se user for null), como o Supabase faz. */
+async function as(user: string | null, sql: string, params: unknown[] = []) {
+  return db.transaction(async (tx) => {
+    await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [user ?? '']);
+    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
+    return (await tx.query<Record<string, any>>(sql, params)).rows;
+  });
+}
+
+const addEntry = (user: string, food: string, grams = 150, id: string = crypto.randomUUID()) =>
+  as(
+    user,
+    `insert into diary_entries (id, entry_date, meal, food_id, grams)
+     values ($1, '2026-12-27', 'lunch', $2, $3) returning *`,
+    [id, food, grams],
+  ).then((rows) => rows[0]);
+
+const addFood = (user: string, name: string) =>
+  as(
+    user,
+    `insert into foods (name, kcal_100g, carbs_100g, protein_100g, fat_100g)
+     values ($1, 200, 20, 10, 5) returning *`,
+    [name],
+  ).then((rows) => rows[0]);
+
+before(async () => {
+  // O mínimo do ambiente do Supabase de que a migração depende
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth; create schema extensions;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable
+      as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    grant usage on schema public, auth, extensions to anon, authenticated;
+    insert into auth.users values ('${ANA}'), ('${BIA}');
+  `);
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(file, dir), 'utf8'));
+  await db.exec(`
+    insert into foods (id, owner_id, source, source_ref, name, kcal_100g, carbs_100g, protein_100g, fat_100g) values
+      ('${RICE}', null, 'taco', '3', 'Arroz, tipo 1, cozido', 128, 28.1, 2.5, 0.2),
+      (gen_random_uuid(), null, 'taco', '4', 'Feijão, carioca, cozido', 76, 13.6, 4.8, 0.5);
+  `);
+});
+
+test('o banco copia os nutrientes e calcula o total pela quantidade', async () => {
+  const entry = await addEntry(ANA, RICE, 150);
+  assert.equal(entry.food_name, 'Arroz, tipo 1, cozido');
+  assert.equal(Number(entry.kcal), 192);
+  assert.equal(Number(entry.carbs_g), 42.15);
+});
+
+test('mudar a quantidade recalcula o total', async () => {
+  const { id } = await addEntry(ANA, RICE, 100);
+  const [entry] = await as(ANA, `update diary_entries set grams = 200 where id = $1 returning kcal`, [id]);
+  assert.equal(Number(entry.kcal), 256);
+});
+
+test('o app não consegue gravar calorias diferentes das do alimento', async () => {
+  await assert.rejects(as(ANA, `update diary_entries set kcal_100g = 1`), DENIED);
+  await assert.rejects(
+    as(ANA, `insert into diary_entries (entry_date, meal, food_id, grams, kcal_100g) values ('2026-12-27', 'lunch', $1, 1, 1)`, [RICE]),
+    DENIED,
+  );
+});
+
+test('salvar duas vezes com o mesmo id não duplica', async () => {
+  const id = crypto.randomUUID();
+  await addEntry(ANA, RICE, 100, id);
+  await assert.rejects(addEntry(ANA, RICE, 100, id), { code: '23505' });
+});
+
+test('editar ou excluir o alimento não altera registros antigos', async () => {
+  const food = await addFood(ANA, 'Bolo da casa');
+  const entry = await addEntry(ANA, food.id, 100);
+  await as(ANA, `update foods set kcal_100g = 900 where id = $1`, [food.id]);
+  await as(ANA, `delete from foods where id = $1`, [food.id]);
+  const [after] = await as(ANA, `select * from diary_entries where id = $1`, [entry.id]);
+  assert.deepEqual([after.food_id, after.food_name, Number(after.kcal)], [null, 'Bolo da casa', 200]);
+});
+
+test('uma pessoa não lê, altera nem exclui dados de outra', async () => {
+  await addEntry(ANA, RICE);
+  await addFood(ANA, 'Segredo da Ana');
+  await as(ANA, `insert into weight_entries (entry_date, weight_kg) values ('2026-12-01', 70)`);
+  await as(ANA, `insert into goals (starts_on, kcal, carbs_pct, protein_pct, fat_pct) values ('2026-12-01', 2000, 50, 20, 30)`);
+  await as(ANA, `insert into profiles (birth_date, sex, height_cm, activity_level, objective, consent_version)
+                 values ('1990-01-01', 'female', 165, 'light', 'lose', 'v1')`);
+  for (const table of ['diary_entries', 'weight_entries', 'goals', 'profiles']) {
+    assert.ok((await as(ANA, `select * from ${table}`)).length > 0, `${table}: a dona vê`);
+    assert.equal((await as(BIA, `select * from ${table}`)).length, 0, `${table}: outra pessoa não vê`);
+  }
+  assert.equal((await as(BIA, `select * from search_foods('segredo')`)).length, 0);
+  assert.equal((await as(BIA, `delete from diary_entries returning id`)).length, 0);
+  assert.equal((await as(BIA, `update weight_entries set weight_kg = 99 returning 1`)).length, 0);
+});
+
+test('uma pessoa não grava em nome de outra nem usa alimento alheio', async () => {
+  await assert.rejects(
+    as(BIA, `insert into weight_entries (user_id, entry_date, weight_kg) values ($1, '2026-12-02', 70)`, [ANA]),
+    DENIED,
+  );
+  const food = await addFood(ANA, 'Só da Ana');
+  await assert.rejects(addEntry(BIA, food.id), { code: '23503' });
+});
+
+test('ninguém altera, exclui ou cria alimentos públicos pelo app', async () => {
+  assert.equal((await as(ANA, `update foods set kcal_100g = 1 where id = $1 returning 1`, [RICE])).length, 0);
+  assert.equal((await as(ANA, `delete from foods where id = $1 returning 1`, [RICE])).length, 0);
+  await assert.rejects(
+    as(ANA, `insert into foods (owner_id, source, name, kcal_100g, carbs_100g, protein_100g, fat_100g) values (null, 'taco', 'x', 1, 1, 1, 1)`),
+    DENIED,
+  );
+});
+
+test('visitante sem login não acessa nada', async () => {
+  for (const table of ['profiles', 'goals', 'foods', 'diary_entries', 'weight_entries']) {
+    await assert.rejects(as(null, `select * from ${table}`), DENIED, table);
+  }
+  await assert.rejects(as(null, `select * from search_foods('arroz')`), DENIED);
+  await assert.rejects(as(null, `select delete_account()`), DENIED);
+});
+
+test('a busca ignora acentos, maiúsculas e ordem das palavras', async () => {
+  const names = async (q: string) => (await as(BIA, `select name from search_foods($1)`, [q])).map((r) => r.name);
+  assert.deepEqual(await names('FEIJAO'), ['Feijão, carioca, cozido']);
+  assert.deepEqual(await names(' cozido  arroz '), ['Arroz, tipo 1, cozido']);
+  assert.deepEqual(await names('100%'), []);
+});
+
+test('o banco recusa menor de idade, meta baixa demais e macros que não somam 100%', async () => {
+  const profile = `insert into profiles (birth_date, sex, height_cm, activity_level, objective, consent_version)
+                   values (current_date - interval '17 years', 'male', 170, 'light', 'lose', 'v1')`;
+  const goal = `insert into goals (starts_on, kcal, carbs_pct, protein_pct, fat_pct) values ('2026-12-27', $1, $2, 20, 30)`;
+  await assert.rejects(as(BIA, profile), CHECK);
+  await assert.rejects(as(BIA, goal, [1199, 50]), CHECK);
+  await assert.rejects(as(BIA, goal, [2000, 40]), CHECK);
+});
+
+test('excluir a conta apaga só os dados da própria pessoa', async () => {
+  await as(BIA, `insert into weight_entries (entry_date, weight_kg) values ('2026-12-03', 60)`);
+  const bolo = await addFood(BIA, 'Bolo da Bia');
+  await addEntry(BIA, bolo.id);
+  await as(BIA, `select delete_account()`);
+  const { rows } = await db.query<{ n: number }>(
+    `select (select count(*) from weight_entries where user_id = $1)::int + (select count(*) from diary_entries where user_id = $1)::int
+          + (select count(*) from foods where owner_id = $1)::int + (select count(*) from auth.users where id = $1)::int as n`,
+    [BIA],
+  );
+  assert.equal(rows[0].n, 0);
+  assert.ok((await as(ANA, `select * from weight_entries`)).length > 0);
+});

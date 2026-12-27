@@ -20,3 +20,15 @@ Thumbs.db
 
 # Capturas de tela de referência nunca são publicadas
 replica/screens/
+
+# Expo
+.expo/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+/ios
+/android
+*.jks
+*.p8
+*.p12
+*.mobileprovision
