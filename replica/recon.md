@@ -58,7 +58,7 @@ F02 Registrar um alimento
 
 F03 Corrigir um registro
     S07 -> S09 -> S07
-    casos: excluir com opção de desfazer, dia anterior
+    casos: excluir com confirmação em dois toques, dia anterior
 
 F04 Registrar o peso
     S11 -> S12 -> S11
@@ -81,7 +81,7 @@ F05 Excluir a conta
 | Item de alimento | resultado, registro | padrão, pressionado | S07, S08 |
 | Gráfico de peso | - | vazio, um ponto, vários | S11 |
 | Navegação | barra inferior (celular), lateral (site) | ativa, inativa | S07, S11, S13 |
-| Aviso | sucesso, erro, desfazer | - | todas |
+| Aviso | sucesso, erro | - | todas |
 
 ## Modelo de dados inferido
 

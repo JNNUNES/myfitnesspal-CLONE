@@ -42,6 +42,7 @@ export default function Search() {
           {value.foods.map((food) => (
             <Result key={food.id} food={food} onPress={() => router.push({ pathname: '/porcao', params: { ...params, foodId: food.id } })} />
           ))}
+          <T variant="sm" tone="text-muted" style={styles.sources}>Fontes: TACO (NEPA/Unicamp), IBGE e USDA. Valores médios.</T>
         </View>
       )}
     </Screen>
@@ -63,5 +64,6 @@ function Result({ food, onPress }: { food: Food; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  sources: { marginTop: space.lg },
   result: { minHeight: size.touch, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.border },
 });

@@ -30,8 +30,7 @@ export default function SignIn() {
       {isDemo ? (
         <>
           <Notice tone="info">
-            Modo demonstração: não precisa de conta. Os alimentos são exemplos com valores aproximados, e seus dados ficam
-            só neste aparelho.
+            Modo demonstração: não precisa de conta. Seus dados ficam só neste aparelho.
           </Notice>
           <Button label="Experimentar" onPress={submit} busy={busy} />
         </>

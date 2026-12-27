@@ -1,0 +1,54 @@
+arroz
+arroz branco
+arroz cozido
+arroz integral
+feijão
+feijão carioca
+feijão preto
+frango grelhado
+peito de frango
+peito de frango grelhado
+pão
+pão francês
+pão de forma
+pão integral
+pão de queijo
+banana
+banana prata
+ovo
+ovos
+ovo cozido
+ovo frito
+ovo mexido
+café
+café com leite
+leite
+leite integral
+leite desnatado
+carne
+carne moída
+bife
+macarrão
+macarrão cozido
+espaguete
+tapioca
+cuscuz
+azeite
+óleo de soja
+muçarela
+mussarela
+iogurte natural
+aipim
+macaxeira
+batata doce
+batata frita
+maçã
+suco de laranja
+linguiça
+salsicha
+açaí
+farofa
+requeijão
+tilápia
+água de coco
+whey

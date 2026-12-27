@@ -44,7 +44,7 @@ export default function Diary() {
           ))}
         </>
       )}
-      {isDemo ? <Notice>Modo demonstração: alimentos de exemplo, com valores aproximados. Seus dados ficam só neste aparelho.</Notice> : null}
+      {isDemo ? <Notice>Modo demonstração: seus dados ficam só neste aparelho.</Notice> : null}
       <Button label="Sair" variant="quiet" onPress={() => data.signOut()} />
     </Screen>
   );

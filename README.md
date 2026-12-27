@@ -1,8 +1,17 @@
 # IF-APP: diário alimentar
 
-Site, Android e iPhone para registrar refeições, acompanhar calorias e macros e ver a evolução do peso. Em fase inicial: ainda não há app para executar.
+Site, Android e iPhone para registrar refeições, acompanhar calorias e macros e ver a evolução do peso. Em fase inicial: já dá para criar a meta, buscar alimentos e registrar refeições.
 
+```
+npm install
+npm run web
+```
+
+Sem as variáveis de `.env.example`, o app roda em modo demonstração: não pede conta e guarda os dados só no aparelho.
+
+`npm test` roda os testes, inclusive os do banco.
 - [Mapa do produto](replica/recon.md)
 - [Arquitetura](replica/architecture.md)
 - [Banco de dados](supabase/migrations)
+- [Dados de alimentos](dados/LEIA-ME.md)
 - [Cores](replica/design/tokens.json)

@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { unaccent } from '@electric-sql/pglite/contrib/unaccent';
+import foods from '../src/data/foods.json' with { type: 'json' };
+import { searchFoods } from '../src/lib/search.ts';
 
 const ANA = '00000000-0000-4000-8000-00000000000a';
 const BIA = '00000000-0000-4000-8000-00000000000b';
@@ -52,14 +54,13 @@ before(async () => {
   for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(file, dir), 'utf8'));
   await db.exec(`
     insert into foods (id, owner_id, source, source_ref, name, kcal_100g, carbs_100g, protein_100g, fat_100g) values
-      ('${RICE}', null, 'taco', '3', 'Arroz, tipo 1, cozido', 128, 28.1, 2.5, 0.2),
-      (gen_random_uuid(), null, 'taco', '4', 'Feijão, carioca, cozido', 76, 13.6, 4.8, 0.5);
+      ('${RICE}', null, 'taco', 'teste', 'Zzz de teste', 128, 28.1, 2.5, 0.2);
   `);
 });
 
 test('o banco copia os nutrientes e calcula o total pela quantidade', async () => {
   const entry = await addEntry(ANA, RICE, 150);
-  assert.equal(entry.food_name, 'Arroz, tipo 1, cozido');
+  assert.equal(entry.food_name, 'Zzz de teste');
   assert.equal(Number(entry.kcal), 192);
   assert.equal(Number(entry.carbs_g), 42.15);
 });
@@ -135,11 +136,27 @@ test('visitante sem login não acessa nada', async () => {
   await assert.rejects(as(null, `select delete_account()`), DENIED);
 });
 
-test('a busca ignora acentos, maiúsculas e ordem das palavras', async () => {
-  const names = async (q: string) => (await as(BIA, `select name from search_foods($1)`, [q])).map((r) => r.name);
-  assert.deepEqual(await names('FEIJAO'), ['Feijão, carioca, cozido']);
-  assert.deepEqual(await names(' cozido  arroz '), ['Arroz, tipo 1, cozido']);
-  assert.deepEqual(await names('100%'), []);
+test('a busca do banco devolve o mesmo que a do modo de demonstração', async () => {
+  const queries = readFileSync(new URL('./buscas.txt', import.meta.url), 'utf8').trim().split(/\r?\n/);
+  for (const query of [...queries, ' COZIDO  feijao ', 'castanha-de-caju', '100%', 'de', '']) {
+    const found = (await as(BIA, `select name from search_foods($1)`, [query])).map((r) => r.name);
+    assert.deepEqual(found, searchFoods(foods, query).map((f) => f.name), query);
+  }
+});
+
+test('os alimentos da própria pessoa vêm antes dos públicos', async () => {
+  await addFood(ANA, 'Pudim com arroz');
+  const [first] = await as(ANA, `select name from search_foods('arroz')`);
+  assert.equal(first.name, 'Pudim com arroz');
+});
+
+test('repetir a carga atualiza os alimentos sem duplicar nem trocar o id', async () => {
+  const snapshot = async () => (await db.query(`select id, name, kcal_100g from foods where source <> 'user' order by id`)).rows;
+  const before = await snapshot();
+  await db.exec(`update foods set kcal_100g = 1 where source_ref = '3'`);
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261227000100_alimentos.sql', import.meta.url), 'utf8'));
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(before.length, foods.length + 1);
 });
 
 test('o banco recusa menor de idade, meta baixa demais e macros que não somam 100%', async () => {

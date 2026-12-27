@@ -20,7 +20,7 @@ Em `supabase/migrations/20261227000000_inicial.sql`: 5 tabelas e 2 funções cha
 
 - `profiles`: dados para calcular a meta e o consentimento.
 - `goals`: histórico de metas; mudar a meta hoje não altera dias passados.
-- `foods`: base pública (TACO) e alimentos próprios.
+- `foods`: base pública (TACO, mais 5 alimentos do USDA) e alimentos próprios.
 - `diary_entries`: registros, com cópia dos nutrientes do momento.
 - `weight_entries`: um peso por dia.
 
@@ -63,7 +63,7 @@ Os itens 3 a 5 são padrões iniciais e devem ser revisados por nutricionista an
 - **LGPD:** dados de saúde são sensíveis. Consentimento específico no cadastro, exclusão completa pelo app, nenhum dado pessoal em logs ou URLs. O texto jurídico precisa de revisão profissional.
 - **E-mail:** o envio padrão do Supabase serve só para testes. Um serviço próprio é necessário antes do lançamento.
 - **Pausa do plano gratuito:** o projeto pausa após uma semana com pouco uso.
-- **TACO:** confirmar com a Unicamp o uso comercial e exibir o crédito em S14. Tratar "traço" e valores ausentes na importação.
+- **TACO:** confirmar com a Unicamp o uso comercial e exibir o crédito em S14.
 - **Busca:** varre a tabela inteira. Serve para a TACO e alimentos próprios; precisa de índice antes do Open Food Facts.
 
 ## Ordem de construção

@@ -35,7 +35,7 @@ create table public.goals (
 create table public.foods (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid default auth.uid() references auth.users (id) on delete cascade,
-  source text not null default 'user' check (source in ('user', 'taco')),
+  source text not null default 'user' check (source in ('user', 'taco', 'usda')),
   source_ref text,
   name text not null check (char_length(btrim(name)) between 1 and 200),
   kcal_100g numeric(6, 2) not null check (kcal_100g between 0 and 910),
@@ -45,6 +45,9 @@ create table public.foods (
   -- Medida caseira opcional, por exemplo "1 fatia" = 25 g
   portion_label text check (char_length(btrim(portion_label)) between 1 and 60),
   portion_grams numeric(7, 2) check (portion_grams > 0 and portion_grams <= 10000),
+  -- Só para a busca: outros nomes do alimento e destaque dos mais comuns
+  search_terms text check (char_length(search_terms) <= 200),
+  popular boolean not null default false,
   created_at timestamptz not null default now(),
   constraint dono_so_em_alimento_proprio check ((source = 'user') = (owner_id is not null)),
   constraint medida_completa check ((portion_label is null) = (portion_grams is null)),
@@ -106,7 +109,8 @@ create table public.weight_entries (
   primary key (user_id, entry_date)
 );
 
--- Busca sem diferenciar acentos; todas as palavras precisam aparecer no nome ---
+-- Busca pelo começo das palavras, sem diferenciar acentos nem pontuação ---------
+-- Mesma regra de src/lib/search.ts; tests/db.test.ts compara as duas
 -- shortcut: varre a tabela inteira, trocar por índice pg_trgm ao importar o Open Food Facts
 create function public.search_foods(query text)
 returns setof public.foods
@@ -114,14 +118,27 @@ language sql
 stable
 set search_path = ''
 as $$
+  with search as (
+    select array_agg(regexp_replace(word, '(...)s$', '\1') order by position) as words
+      from regexp_split_to_table(extensions.unaccent(lower(query)), '[^a-z0-9]+') with ordinality as w (word, position)
+     where word not in ('', 'de', 'da', 'do', 'das', 'dos')
+  )
   select f.*
-    from public.foods f
-   where not exists (
-     select 1
-       from regexp_split_to_table(btrim(extensions.unaccent(lower(query))), '\s+') as word
-      where strpos(extensions.unaccent(lower(f.name)), word) = 0
-   )
-   order by (f.owner_id is not null) desc, char_length(f.name), f.name
+    from search
+    cross join public.foods f
+    cross join lateral (
+      select ' ' || btrim(regexp_replace(extensions.unaccent(lower(concat_ws(' ', f.name, f.search_terms))), '[^a-z0-9]+', ' ', 'g')) as content
+    ) t
+   where search.words is not null
+     and not exists (select 1 from unnest(search.words) as word where strpos(t.content, ' ' || word) = 0)
+   order by
+     (f.owner_id is not null) desc,
+     (strpos(t.content || ' ', ' ' || search.words[1] || ' ') = 1) desc,
+     (strpos(t.content, ' ' || search.words[1]) = 1) desc,
+     f.popular desc,
+     t.content ~ ' cr(u|ua|us|uas)( |$)',
+     char_length(f.name),
+     f.name collate "C"
    limit 50;
 $$;
 
