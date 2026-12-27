@@ -1,0 +1,27 @@
+feature,area,priority,original,clone,notes
+Criar conta e entrar,conta,must,yes,no,forma de login a confirmar
+Excluir a conta e os dados,conta,must,yes,no,exigencia das lojas e da LGPD
+Meta diaria de calorias,metas,must,yes,no,calculo automatico a confirmar
+Meta de macros por percentual,metas,must,yes,no,
+Diario por refeicao,diario,must,yes,no,cafe almoco jantar e lanches
+Ver calorias e macros restantes no dia,diario,must,yes,no,
+Navegar entre dias,diario,must,yes,no,
+Editar e excluir registros,diario,must,yes,no,
+Buscar alimentos,alimentos,must,yes,no,fonte dos dados a confirmar
+Escolher porcao e quantidade,alimentos,must,yes,no,
+Criar alimento proprio,alimentos,must,yes,no,
+Registrar peso,progresso,must,yes,no,
+Grafico de peso,progresso,must,yes,no,
+Leitor de codigo de barras,alimentos,should,yes,no,pago no original
+Salvar refeicoes e receitas,alimentos,could,yes,no,
+Registro de agua,diario,could,yes,no,
+Registro de exercicios,exercicios,could,yes,no,
+Medidas corporais,progresso,could,yes,no,
+Metas por dia ou por refeicao,metas,could,yes,no,pago no original
+Jejum intermitente,diario,could,yes,no,pago no original
+Registro por foto ou voz,alimentos,could,yes,no,pago no original
+Planejador de refeicoes,planejamento,could,yes,no,pago no original
+Integracao com relogios e outros apps,integracoes,could,yes,no,
+Exportar dados,conta,could,yes,no,pago no original
+Comunidade,social,could,yes,skip,depende da rede de usuarios deles
+Conteudo editorial e receitas prontas,conteudo,could,yes,skip,conteudo pertence a eles

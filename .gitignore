@@ -17,3 +17,6 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Capturas de tela de referência nunca são publicadas
+replica/screens/
