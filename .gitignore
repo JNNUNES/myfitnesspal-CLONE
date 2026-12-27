@@ -1,0 +1,19 @@
+# Segredos: o repositório é público
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependências e arquivos gerados
+node_modules/
+dist/
+build/
+.next/
+coverage/
+*.log
+
+# Sistema e configurações locais
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
