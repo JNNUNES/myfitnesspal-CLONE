@@ -57,6 +57,7 @@ export default function SignIn() {
           <Button label="Criar uma conta" variant="quiet" onPress={() => router.push('/criar-conta')} />
         </>
       )}
+      <Button label="Privacidade e fontes" variant="quiet" onPress={() => router.push('/sobre')} />
     </Screen>
   );
 }

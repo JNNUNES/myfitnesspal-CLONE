@@ -1,6 +1,6 @@
 # IF-APP: diário alimentar
 
-Site, Android e iPhone para registrar refeições, acompanhar calorias e macros e ver a evolução do peso. Em fase inicial: já dá para criar a meta, buscar alimentos e registrar refeições.
+Site, Android e iPhone para registrar refeições, acompanhar calorias e macros e ver a evolução do peso. Em fase inicial: já dá para criar e mudar a meta, buscar ou criar alimentos, registrar refeições, acompanhar o peso e excluir a conta.
 
 ```
 npm install

@@ -71,3 +71,75 @@ test('demonstração: avisa ao entrar e sair', async () => {
   await demo.signIn('', '');
   assert.deepEqual(seen, [false, true, false]);
 });
+
+const profile = {
+  birth_date: '1990-01-01', sex: 'female', height_cm: 165, activity_level: 'light', objective: 'lose', consent_version: 'v1',
+} as const;
+
+test('demonstração: guarda perfil, meta e peso inicial, e a mudança de meta sem peso novo não cria registro', async () => {
+  assert.equal(await demo.getProfile(), null);
+  await demo.saveOnboarding(profile, 70, goal('2026-12-01', 1800));
+  await demo.saveOnboarding({ ...profile, objective: 'maintain' }, null, goal(DAY, 2000));
+  demo = open();
+  assert.equal((await demo.getProfile())?.objective, 'maintain');
+  assert.deepEqual(await demo.getWeights(), [{ entry_date: '2026-12-01', weight_kg: 70 }]);
+  assert.equal((await demo.getGoals()).length, 2);
+});
+
+test('demonstração: um peso por dia, em ordem de data', async () => {
+  await demo.saveWeight({ entry_date: DAY, weight_kg: 72 });
+  await demo.saveWeight({ entry_date: '2026-12-01', weight_kg: 74 });
+  await demo.saveWeight({ entry_date: DAY, weight_kg: 71 });
+  assert.deepEqual((await demo.getWeights()).map((w) => w.weight_kg), [74, 71]);
+  await demo.deleteWeight(DAY);
+  assert.deepEqual((await demo.getWeights()).map((w) => w.weight_kg), [74]);
+});
+
+const cake = {
+  id: 'bolo', name: 'Arroz doce da vó', kcal_100g: 200, carbs_100g: 40, protein_100g: 4, fat_100g: 3,
+  portion_label: '1 pote', portion_grams: 120,
+};
+
+test('demonstração: alimento próprio aparece primeiro, pode ser corrigido e excluído sem mudar o diário', async () => {
+  await demo.saveFood(cake);
+  await demo.saveFood(cake);
+  demo = open();
+  const found = (await demo.searchFoods('arroz')).filter((f) => f.source === 'user');
+  assert.equal(found.length, 1);
+  assert.equal((await demo.searchFoods('arroz'))[0].id, 'bolo');
+
+  await demo.addEntry({ id: 'e1', entry_date: DAY, meal: 'lunch', food_id: 'bolo', grams: 100 });
+  await demo.saveFood({ ...cake, kcal_100g: 250 });
+  assert.equal((await demo.getFood('bolo')).kcal_100g, 250);
+  await demo.deleteFood('bolo');
+  await assert.rejects(demo.getFood('bolo'));
+  const entry = await demo.getEntry('e1');
+  assert.deepEqual([entry.food_id, entry.food_name, entry.kcal], [null, cake.name, 200]);
+  assert.deepEqual(await demo.recentFoods(), []);
+});
+
+test('demonstração: não altera nem exclui alimento público', async () => {
+  const [rice] = await demo.searchFoods('arroz');
+  await demo.deleteFood(rice.id);
+  assert.deepEqual(await demo.getFood(rice.id), rice);
+});
+
+test('demonstração: excluir a conta apaga tudo e sai', async () => {
+  const seen: boolean[] = [];
+  await demo.signIn('', '');
+  await demo.saveOnboarding(profile, 70, goal(DAY, 1800));
+  await demo.saveFood(cake);
+  demo.onSession((s) => seen.push(s));
+  await demo.deleteAccount();
+  demo = open();
+  assert.deepEqual(seen, [true, false]);
+  assert.deepEqual([await demo.getGoals(), await demo.getWeights(), await demo.getProfile()], [[], [], null]);
+  await assert.rejects(demo.getFood('bolo'));
+});
+
+test('demonstração: abre dados salvos por uma versão anterior', async () => {
+  stored.set('ifapp-demo', JSON.stringify({ signedIn: true, goals: [goal(DAY, 1800)], entries: [] }));
+  demo = open();
+  assert.deepEqual([await demo.getWeights(), await demo.getProfile()], [[], null]);
+  assert.equal((await demo.getGoals()).length, 1);
+});

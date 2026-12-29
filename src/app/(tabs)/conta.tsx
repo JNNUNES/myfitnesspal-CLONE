@@ -1,0 +1,84 @@
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { data } from '../../data';
+import { ACTIVITIES, OBJECTIVES } from '../../labels';
+import { goalFor } from '../../lib/diary';
+import { errorMessage } from '../../lib/errors';
+import { formatNumber, today } from '../../lib/format';
+import { macroGrams } from '../../lib/goal';
+import { useAction } from '../../useAction';
+import { useLoad } from '../../useLoad';
+import { Button, Card, DeleteButton, FieldError, LoadError, Loading, Screen, T } from '../../ui/components';
+import { space } from '../../ui/theme';
+
+const labelOf = (options: readonly { value: string; label: string }[], value: string) =>
+  options.find((option) => option.value === value)?.label ?? '';
+
+export default function Account() {
+  const { value, error, reload } = useLoad(async () => {
+    const [profile, goals] = await Promise.all([data.getProfile(), data.getGoals()]);
+    return { profile, goal: goalFor(goals, today()) };
+  }, []);
+  const removal = useAction();
+  const exit = useAction();
+
+  if (error) return <LoadError message={errorMessage(error)} onRetry={reload} />;
+  if (!value?.goal) return <Loading />;
+  const { profile, goal } = value;
+  const grams = macroGrams(goal);
+
+  return (
+    <Screen>
+      <Card>
+        <T variant="strong" role="heading" aria-level={2}>Meta por dia</T>
+        <T variant="title">{formatNumber(goal.kcal)} kcal</T>
+        <Line label="Carboidratos" value={`${grams.carbs} g (${goal.carbs_pct}%)`} />
+        <Line label="Proteínas" value={`${grams.protein} g (${goal.protein_pct}%)`} />
+        <Line label="Gorduras" value={`${grams.fat} g (${goal.fat_pct}%)`} />
+        <Button label="Mudar a meta" variant="secondary" onPress={() => router.push('/meta')} />
+      </Card>
+      <Card>
+        <T variant="strong" role="heading" aria-level={2}>Seus dados</T>
+        {profile ? (
+          <>
+            <Line label="Objetivo" value={labelOf(OBJECTIVES, profile.objective)} />
+            <Line label="Atividade física" value={labelOf(ACTIVITIES, profile.activity_level)} />
+            <Line label="Altura" value={`${profile.height_cm} cm`} />
+          </>
+        ) : null}
+        <Button
+          label="Atualizar dados e recalcular"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/meta', params: { step: 'dados' } })}
+        />
+      </Card>
+      <View style={styles.actions}>
+        <Button label="Privacidade e fontes" variant="secondary" onPress={() => router.push('/sobre')} />
+        <Button label="Sair" variant="quiet" busy={exit.busy} onPress={() => exit.run(() => data.signOut())} />
+        <FieldError>{exit.error}</FieldError>
+        <DeleteButton
+          label="Excluir conta e dados"
+          confirmLabel="Excluir tudo para sempre"
+          warning="Isto apaga sua conta, meta, diário, pesos e alimentos criados. Não dá para desfazer."
+          busy={removal.busy}
+          onConfirm={() => removal.run(() => data.deleteAccount())}
+        />
+        <FieldError>{removal.error}</FieldError>
+      </View>
+    </Screen>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.row}>
+      <T tone="text-muted">{label}</T>
+      <T>{value}</T>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.lg },
+  actions: { gap: space.sm },
+});

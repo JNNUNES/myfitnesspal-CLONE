@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { errorMessage } from '../src/lib/errors.ts';
-import { readGoal, readProfile, type ProfileForm } from '../src/lib/forms.ts';
+import { readFood, readGoal, readProfile, readWeight, type FoodForm, type ProfileForm } from '../src/lib/forms.ts';
 
 const TODAY = '2026-12-27';
 const filled: ProfileForm = {
@@ -51,6 +51,47 @@ test('meta recusa valor abaixo do mínimo do sexo informado', () => {
 test('meta recusa macros que não somam 100 ou não são inteiros', () => {
   assert.equal(readGoal({ ...goal, fat: '20' }, 'male').ok, false);
   assert.equal(readGoal({ ...goal, carbs: '49,5', fat: '30,5' }, 'male').ok, false);
+});
+
+const food: FoodForm = { name: ' Bolo da vó ', kcal: '320,5', carbs: '50', protein: '6', fat: '11', portionLabel: '1 fatia', portionGrams: '60' };
+
+test('alimento próprio válido é aceito, com ou sem medida', () => {
+  const nutrients = { name: 'Bolo da vó', kcal_100g: 320.5, carbs_100g: 50, protein_100g: 6, fat_100g: 11 };
+  assert.deepEqual(readFood(food), { ok: true, food: { ...nutrients, portion_label: '1 fatia', portion_grams: 60 } });
+  assert.deepEqual(readFood({ ...food, portionLabel: ' ', portionGrams: '' }), {
+    ok: true, food: { ...nutrients, portion_label: null, portion_grams: null },
+  });
+});
+
+const foodErrors = (change: Partial<FoodForm>) => {
+  const result = readFood({ ...food, ...change });
+  return result.ok ? [] : Object.keys(result.errors);
+};
+
+test('alimento próprio aponta o que falta ou passa do limite', () => {
+  assert.deepEqual(foodErrors({ name: ' ', kcal: '', carbs: 'x', protein: '101', fat: '-1' }), ['name', 'kcal', 'carbs', 'protein', 'fat']);
+  assert.deepEqual(foodErrors({ kcal: '911' }), ['kcal']);
+  assert.deepEqual(foodErrors({ kcal: '0', carbs: '0', protein: '0', fat: '0' }), []);
+  assert.deepEqual(foodErrors({ portionGrams: '' }), ['portionGrams']);
+  assert.deepEqual(foodErrors({ portionLabel: '' }), ['portionLabel']);
+  assert.deepEqual(foodErrors({ portionGrams: '0' }), ['portionGrams']);
+});
+
+test('alimento próprio não pode ter mais de 100 g de nutrientes, com folga para o arredondamento do rótulo', () => {
+  assert.deepEqual(foodErrors({ carbs: '70', protein: '20', fat: '20' }), ['total']);
+  assert.deepEqual(foodErrors({ carbs: '80', protein: '10', fat: '11' }), []);
+});
+
+test('peso válido é aceito; data futura e peso impossível não', () => {
+  assert.deepEqual(readWeight({ date: '27/12/2026', weight: '72,55' }, TODAY), {
+    ok: true, weight: { entry_date: '2026-12-27', weight_kg: 72.55 },
+  });
+  const errors = (date: string, weight: string) => {
+    const result = readWeight({ date, weight }, TODAY);
+    return result.ok ? [] : Object.keys(result.errors);
+  };
+  assert.deepEqual(errors('28/12/2026', '72'), ['date']);
+  assert.deepEqual(errors('31/02/2026', '7,2'), ['date', 'weight']);
 });
 
 test('erros técnicos viram mensagens claras', () => {

@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, type DependencyList } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react';
 
 /** Busca ao abrir a tela e ao voltar a ela. Só o pedido mais recente vale. */
 export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
@@ -16,12 +16,13 @@ export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
     }
   }, deps);
 
-  useFocusEffect(
-    useCallback(() => {
-      reload();
-      return () => void latest.current++;
-    }, [reload]),
-  );
+  // useFocusEffect perde o aviso de foco nas abas quando o app chega nelas pelo cadastro
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    reload();
+    return () => void latest.current++;
+  }, [focused, reload]);
 
   return { ...state, reload };
 }

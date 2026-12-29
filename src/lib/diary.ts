@@ -5,7 +5,7 @@ export function goalFor(goals: DatedGoal[], day: string): DatedGoal | null {
   return sorted.findLast((g) => g.starts_on <= day) ?? sorted[0] ?? null;
 }
 
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export function nutrientsFor(food: Nutrients100g, grams: number): Totals {
   return {

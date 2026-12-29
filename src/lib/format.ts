@@ -28,7 +28,7 @@ export function parseNumber(text: string): number | null {
   return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : null;
 }
 
-export function parseBirthDate(text: string): string | null {
+export function parseDate(text: string): string | null {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());
   if (!match) return null;
   const day = `${match[3]}-${match[2]}-${match[1]}`;
@@ -38,3 +38,11 @@ export function parseBirthDate(text: string): string | null {
 
 export const formatNumber = (n: number, digits = 0) =>
   n.toLocaleString('pt-BR', { maximumFractionDigits: digits });
+
+/** Texto para um campo de formulário: vírgula decimal, sem separador de milhar. */
+export const inputNumber = (n: number) => String(n).replace('.', ',');
+
+export function maskDate(text: string) {
+  const digits = text.replace(/\D/g, '').slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
+}

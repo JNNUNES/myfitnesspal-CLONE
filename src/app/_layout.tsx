@@ -31,19 +31,23 @@ function Routes() {
   return (
     <Stack screenOptions={{ headerShadowVisible: false }}>
       <Stack.Protected guard={status === 'ready'} redirectTo={status === 'out' ? 'entrar' : 'perfil'}>
-        <Stack.Screen name="index" options={{ title: 'Diário' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="buscar" options={{ title: 'Adicionar alimento' }} />
         <Stack.Screen name="porcao" options={{ title: 'Quantidade' }} />
+        <Stack.Screen name="alimento" options={{ title: 'Seu alimento' }} />
+        <Stack.Screen name="peso" options={{ title: 'Peso' }} />
+        <Stack.Screen name="meta" options={{ title: 'Mudar meta' }} />
       </Stack.Protected>
-      <Stack.Protected guard={status === 'onboarding'} redirectTo="index">
+      <Stack.Protected guard={status === 'onboarding'} redirectTo="(tabs)">
         <Stack.Screen name="perfil" options={{ title: 'Sua meta' }} />
       </Stack.Protected>
-      <Stack.Protected guard={status === 'out'} redirectTo="index">
+      <Stack.Protected guard={status === 'out'} redirectTo="(tabs)">
         <Stack.Screen name="entrar" options={{ title: 'Entrar' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'out' && !isDemo} redirectTo="entrar">
         <Stack.Screen name="criar-conta" options={{ title: 'Criar conta' }} />
       </Stack.Protected>
+      <Stack.Screen name="sobre" options={{ title: 'Privacidade e fontes' }} />
     </Stack>
   );
 }

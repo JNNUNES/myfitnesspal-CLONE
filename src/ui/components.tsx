@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -66,6 +66,30 @@ export function Button({
     >
       {busy ? <ActivityIndicator color={color[tone]} /> : <T variant="strong" tone={tone}>{label}</T>}
     </Pressable>
+  );
+}
+
+/** Pede um segundo toque antes de executar. */
+export function DeleteButton({
+  label = 'Excluir',
+  confirmLabel = 'Confirmar exclusão',
+  warning,
+  busy,
+  onConfirm,
+}: {
+  label?: string;
+  confirmLabel?: string;
+  warning?: string;
+  busy: boolean;
+  onConfirm: () => void;
+}) {
+  const [asked, setAsked] = useState(false);
+  if (!asked) return <Button label={label} variant="quiet" onPress={() => setAsked(true)} />;
+  return (
+    <>
+      {warning ? <T role="alert">{warning}</T> : null}
+      <Button label={confirmLabel} variant="danger" busy={busy} onPress={onConfirm} />
+    </>
   );
 }
 

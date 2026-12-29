@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { uniqueFoods } from '../lib/diary.ts';
-import type { DataSource, DatedGoal, Entry, Food } from './types.ts';
+import type { DataSource, DatedGoal, Entry, Food, Profile, Weight } from './types.ts';
 
-const FOOD = 'id, name, kcal_100g, carbs_100g, protein_100g, fat_100g, portion_label, portion_grams';
+const FOOD = 'id, source, name, kcal_100g, carbs_100g, protein_100g, fat_100g, portion_label, portion_grams';
 const DUPLICATE = '23505';
 
 function unwrap<T>({ data, error }: { data: T | null; error: unknown }): T {
@@ -40,14 +40,35 @@ export function createSupabase(url: string, publishableKey: string): DataSource 
     async signOut() {
       check(await client.auth.signOut({ scope: 'local' }));
     },
+    async deleteAccount() {
+      check(await client.rpc('delete_account'));
+      check(await client.auth.signOut({ scope: 'local' }));
+    },
     async getGoals() {
       return unwrap<DatedGoal[]>(await client.from('goals').select('starts_on, kcal, carbs_pct, protein_pct, fat_pct'));
+    },
+    async getProfile() {
+      return unwrap<Profile | null>(
+        await client.from('profiles').select('birth_date, sex, height_cm, activity_level, objective, consent_version').maybeSingle(),
+      );
     },
     async saveOnboarding(profile, weightKg, goal) {
       // A meta vai por último: sem ela o app volta ao cadastro, e repetir é seguro
       check(await client.from('profiles').upsert(profile));
-      check(await client.from('weight_entries').upsert({ entry_date: goal.starts_on, weight_kg: weightKg }));
+      if (weightKg !== null) check(await client.from('weight_entries').upsert({ entry_date: goal.starts_on, weight_kg: weightKg }));
       check(await client.from('goals').upsert(goal));
+    },
+    async getWeights() {
+      // shortcut: o Supabase devolve até 1.000 linhas, paginar quando alguém passar disso
+      return unwrap<Weight[]>(
+        await client.from('weight_entries').select('entry_date, weight_kg').order('entry_date', { ascending: false }),
+      ).reverse();
+    },
+    async saveWeight(weight) {
+      check(await client.from('weight_entries').upsert(weight));
+    },
+    async deleteWeight(day) {
+      check(await client.from('weight_entries').delete().eq('entry_date', day));
     },
     async searchFoods(query) {
       return unwrap<unknown>(await client.rpc('search_foods', { query }).select(FOOD)) as Food[];
@@ -60,6 +81,12 @@ export function createSupabase(url: string, publishableKey: string): DataSource 
     },
     async getFood(id) {
       return unwrap<Food>(await client.from('foods').select(FOOD).eq('id', id).single());
+    },
+    async saveFood(food) {
+      check(await client.from('foods').upsert(food));
+    },
+    async deleteFood(id) {
+      check(await client.from('foods').delete().eq('id', id));
     },
     async getEntries(day) {
       return unwrap<Entry[]>(await client.from('diary_entries').select('*').eq('entry_date', day).order('created_at'));

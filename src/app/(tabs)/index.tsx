@@ -1,16 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { data, isDemo } from '../data';
-import type { DatedGoal, Entry, Totals } from '../data/types';
-import { goalFor, sumTotals } from '../lib/diary';
-import { errorMessage } from '../lib/errors';
-import { addDays, dayLabel, formatNumber, today } from '../lib/format';
-import { macroGrams } from '../lib/goal';
-import { MEALS } from '../labels';
-import { useLoad } from '../useLoad';
-import { Button, Card, LoadError, Loading, Notice, Progress, Screen, T } from '../ui/components';
-import { color, size, space } from '../ui/theme';
+import { data, isDemo } from '../../data';
+import type { DatedGoal, Entry, Totals } from '../../data/types';
+import { goalFor, sumTotals } from '../../lib/diary';
+import { errorMessage } from '../../lib/errors';
+import { addDays, dayLabel, formatNumber, today } from '../../lib/format';
+import { macroGrams } from '../../lib/goal';
+import { MEALS } from '../../labels';
+import { useLoad } from '../../useLoad';
+import { Button, Card, LoadError, Loading, Notice, Progress, Screen, T } from '../../ui/components';
+import { color, size, space } from '../../ui/theme';
 
 export default function Diary() {
   const [day, setDay] = useState(today);

@@ -6,41 +6,40 @@ import { data } from '../data';
 import type { Meal, Nutrients100g } from '../data/types';
 import { nutrientsFor } from '../lib/diary';
 import { errorMessage } from '../lib/errors';
-import { formatNumber, parseNumber, today } from '../lib/format';
+import { MAX_GRAMS } from '../lib/forms';
+import { formatNumber, inputNumber, parseNumber, today } from '../lib/format';
 import { isMeal, MEALS } from '../labels';
 import { useLoad } from '../useLoad';
-import { Button, Card, Choice, Field, FieldError, LoadError, Loading, Screen, T } from '../ui/components';
+import { Button, Card, Choice, DeleteButton, Field, FieldError, LoadError, Loading, Screen, T } from '../ui/components';
 import { space } from '../ui/theme';
 
-const MAX_GRAMS = 10000;
-
-type Item = Nutrients100g & { name: string; grams: number; meal: Meal; portion: { label: string; grams: number } | null };
+type Item = Nutrients100g & { name: string; grams: number; meal: Meal; own: boolean; portion: { label: string; grams: number } | null };
 
 export default function Portion() {
   const { entryId, foodId, day, meal } = useLocalSearchParams<{ entryId?: string; foodId?: string; day?: string; meal?: string }>();
   const { value, error, reload } = useLoad(async (): Promise<Item> => {
     if (entryId) {
       const entry = await data.getEntry(entryId);
-      return { ...entry, name: entry.food_name, portion: null };
+      return { ...entry, name: entry.food_name, own: false, portion: null };
     }
     const food = await data.getFood(foodId ?? '');
     const portion = food.portion_label && food.portion_grams ? { label: food.portion_label, grams: food.portion_grams } : null;
-    return { ...food, grams: portion?.grams ?? 100, meal: isMeal(meal) ? meal : 'snack', portion };
+    return { ...food, grams: portion?.grams ?? 100, meal: isMeal(meal) ? meal : 'snack', own: food.source === 'user', portion };
   }, [entryId, foodId, meal]);
 
   if (error) return <LoadError message={errorMessage(error)} onRetry={reload} />;
   if (!value) return <Loading />;
-  return <PortionForm item={value} entryId={entryId} foodId={foodId} day={day ?? today()} />;
+  // A chave recomeça o formulário se a medida mudar ao editar o alimento
+  return <PortionForm key={JSON.stringify(value.portion)} item={value} entryId={entryId} foodId={foodId} day={day ?? today()} />;
 }
 
 function PortionForm({ item, entryId, foodId, day }: { item: Item; entryId?: string; foodId?: string; day: string }) {
   const [newId] = useState(randomUUID);
   const [unit, setUnit] = useState<'portion' | 'grams'>(item.portion ? 'portion' : 'grams');
-  const [amount, setAmount] = useState(item.portion ? '1' : String(item.grams).replace('.', ','));
+  const [amount, setAmount] = useState(item.portion ? '1' : inputNumber(item.grams));
   const [meal, setMeal] = useState(item.meal);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const typed = parseNumber(amount);
   const grams = typed === null ? null : Math.round(typed * (unit === 'portion' ? item.portion!.grams : 1) * 100) / 100;
@@ -81,7 +80,7 @@ function PortionForm({ item, entryId, foodId, day }: { item: Item; entryId?: str
           onChange={(next) => {
             if (next === unit) return;
             setUnit(next);
-            setAmount(next === 'portion' ? '1' : String(item.portion!.grams).replace('.', ','));
+            setAmount(next === 'portion' ? '1' : inputNumber(item.portion!.grams));
           }}
         />
       ) : null}
@@ -99,9 +98,13 @@ function PortionForm({ item, entryId, foodId, day }: { item: Item; entryId?: str
       <FieldError>{error}</FieldError>
       <View style={styles.actions}>
         <Button label={entryId ? 'Salvar' : 'Adicionar ao diário'} onPress={save} busy={busy} />
-        {entryId && !confirmDelete ? <Button label="Excluir" variant="quiet" onPress={() => setConfirmDelete(true)} /> : null}
-        {entryId && confirmDelete ? (
-          <Button label="Confirmar exclusão" variant="danger" busy={busy} onPress={() => run(() => data.deleteEntry(entryId))} />
+        {entryId ? <DeleteButton busy={busy} onConfirm={() => run(() => data.deleteEntry(entryId))} /> : null}
+        {item.own ? (
+          <Button
+            label="Editar alimento"
+            variant="quiet"
+            onPress={() => router.push({ pathname: '/alimento', params: { foodId, day, meal } })}
+          />
         ) : null}
       </View>
     </Screen>

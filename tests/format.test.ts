@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, dayLabel, parseBirthDate, parseNumber, toLocalDate } from '../src/lib/format.ts';
+import { addDays, dayLabel, parseDate, parseNumber, toLocalDate } from '../src/lib/format.ts';
 
 test('usa o dia local mesmo perto da meia-noite', () => {
   assert.equal(toLocalDate(new Date(2026, 11, 27, 23, 59)), '2026-12-27');
@@ -26,6 +26,6 @@ test('lê números com vírgula e recusa texto', () => {
 });
 
 test('lê data de nascimento brasileira e recusa datas impossíveis', () => {
-  assert.equal(parseBirthDate('05/02/1990'), '1990-02-05');
-  for (const bad of ['31/02/1990', '1990-02-05', '5/2/90', '']) assert.equal(parseBirthDate(bad), null, bad);
+  assert.equal(parseDate('05/02/1990'), '1990-02-05');
+  for (const bad of ['31/02/1990', '1990-02-05', '5/2/90', '']) assert.equal(parseDate(bad), null, bad);
 });

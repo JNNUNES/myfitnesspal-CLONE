@@ -94,6 +94,35 @@ test('editar ou excluir o alimento não altera registros antigos', async () => {
   assert.deepEqual([after.food_id, after.food_name, Number(after.kcal)], [null, 'Bolo da casa', 200]);
 });
 
+// Os comandos abaixo são os que a biblioteca do Supabase envia ao usar upsert
+test('salvar o alimento próprio de novo corrige em vez de duplicar, e não alcança o de outra pessoa', async () => {
+  const id = crypto.randomUUID();
+  const save = (user: string, name: string) =>
+    as(
+      user,
+      `insert into foods (id, name, kcal_100g, carbs_100g, protein_100g, fat_100g) values ($1, $2, 200, 20, 10, 5)
+       on conflict (id) do update set id = excluded.id, name = excluded.name returning name, source, owner_id`,
+      [id, name],
+    );
+  await save(ANA, 'Torta');
+  assert.deepEqual(await save(ANA, 'Torta de frango'), [{ name: 'Torta de frango', source: 'user', owner_id: ANA }]);
+  await assert.rejects(save(BIA, 'Invadida'), DENIED);
+});
+
+test('salvar o peso do mesmo dia de novo substitui', async () => {
+  const save = (kg: number) =>
+    as(
+      ANA,
+      `insert into weight_entries (entry_date, weight_kg) values ('2026-11-01', $1)
+       on conflict (user_id, entry_date) do update set entry_date = excluded.entry_date, weight_kg = excluded.weight_kg`,
+      [kg],
+    );
+  await save(70);
+  await save(69.5);
+  const rows = await as(ANA, `select weight_kg from weight_entries where entry_date = '2026-11-01'`);
+  assert.deepEqual(rows.map((r) => Number(r.weight_kg)), [69.5]);
+});
+
 test('uma pessoa não lê, altera nem exclui dados de outra', async () => {
   await addEntry(ANA, RICE);
   await addFood(ANA, 'Segredo da Ana');

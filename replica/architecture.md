@@ -1,6 +1,6 @@
 # Arquitetura: diário alimentar IF-APP
 
-Data: 2026-12-27. Situação: aprovada, ainda não construída. A migração SQL ainda não foi executada em nenhum banco.
+Data: 2026-12-27. Situação: telas prontas no modo demonstração. As migrações SQL só rodaram nos testes locais, nunca no Supabase.
 
 ## Tecnologia
 
@@ -68,7 +68,7 @@ Os itens 3 a 5 são padrões iniciais e devem ser revisados por nutricionista an
 
 ## Ordem de construção
 
-1. **Ciclo principal, simples:** S02, S03, S05, S06, S07, S08, S09. Criar conta, definir meta, registrar um alimento e ver o saldo do dia.
-2. **Restante da primeira versão:** S01, S04, S10 a S14.
+1. **Ciclo principal, simples (pronto):** S02, S03, S05, S06, S07, S08, S09. Criar conta, definir meta, registrar um alimento e ver o saldo do dia.
+2. **Restante da primeira versão:** S10 a S14 prontas; S01 ficou junto de S03. Falta S04 (recuperar senha), que depende do Supabase.
 3. **Teste com poucas pessoas:** APK no Android e site.
 4. **Depois:** leitor de código de barras com Open Food Facts em base separada.

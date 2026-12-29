@@ -6,7 +6,7 @@ import type { Food } from '../data/types';
 import { errorMessage } from '../lib/errors';
 import { formatNumber } from '../lib/format';
 import { useLoad } from '../useLoad';
-import { Field, LoadError, Loading, Screen, T } from '../ui/components';
+import { Button, Field, LoadError, Loading, Screen, T } from '../ui/components';
 import { color, size, space } from '../ui/theme';
 
 const TYPING_PAUSE_MS = 250;
@@ -34,7 +34,7 @@ export default function Search() {
         <Loading />
       ) : value.foods.length === 0 ? (
         <T tone="text-muted" aria-live="polite">
-          {query ? `Nada encontrado para "${query}". Tente uma palavra mais simples.` : 'Os alimentos que você registrar aparecem aqui.'}
+          {query ? `Nada encontrado para "${query}". Tente uma palavra mais simples ou crie o alimento.` : 'Os alimentos que você registrar aparecem aqui.'}
         </T>
       ) : (
         <View>
@@ -45,6 +45,11 @@ export default function Search() {
           <T variant="sm" tone="text-muted" style={styles.sources}>Fontes: TACO (NEPA/Unicamp), IBGE e USDA. Valores médios.</T>
         </View>
       )}
+      <Button
+        label="Criar alimento"
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/alimento', params: { ...params, name: text.trim() } })}
+      />
     </Screen>
   );
 }
@@ -58,7 +63,7 @@ function Result({ food, onPress }: { food: Food; onPress: () => void }) {
       style={styles.result}
     >
       <T>{food.name}</T>
-      <T variant="sm" tone="text-muted">{formatNumber(food.kcal_100g)} kcal em 100 g</T>
+      <T variant="sm" tone="text-muted">{food.source === 'user' ? 'Criado por você · ' : ''}{formatNumber(food.kcal_100g)} kcal em 100 g</T>
     </Pressable>
   );
 }
