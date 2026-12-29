@@ -1,6 +1,6 @@
 # Arquitetura: diário alimentar IF-APP
 
-Data: 2026-12-27. Situação: telas prontas no modo demonstração. As migrações SQL só rodaram nos testes locais, nunca no Supabase.
+Data: 2026-12-27. Situação: telas prontas no modo demonstração. As duas migrações foram aplicadas no Supabase em 2026-12-29; o app ainda não foi ligado a ele, e o login real não foi testado.
 
 ## Tecnologia
 
@@ -24,7 +24,7 @@ Em `supabase/migrations/20261227000000_inicial.sql`: 5 tabelas e 2 funções cha
 - `diary_entries`: registros, com cópia dos nutrientes do momento.
 - `weight_entries`: um peso por dia.
 
-Tudo fica no schema `diario`, porque o projeto do Supabase é dividido com outro app, que usa `public`. O schema precisa estar em "Exposed schemas" na Data API. As migrações são aplicadas pelo SQL Editor, para não entrar no histórico de migrações do outro app.
+Tudo fica no schema `diario`, porque o projeto do Supabase é dividido com outro app, que usa `public`. O schema precisa estar em "Exposed schemas" na Data API. A estrutura é aplicada pelo SQL Editor e os alimentos por importação de CSV, para não entrar no histórico de migrações do outro app.
 
 Acesso: row level security em todas. Cada pessoa vê só os próprios dados, mais os alimentos públicos. Sem login não há acesso.
 
