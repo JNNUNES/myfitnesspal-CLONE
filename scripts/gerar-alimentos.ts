@@ -87,7 +87,7 @@ export function build() {
   });
   const sql = `-- Gerado por scripts/gerar-alimentos.ts; não editar à mão. Fontes em dados/LEIA-ME.md.
 -- owner_id é null explícito: o padrão da coluna é auth.uid().
-insert into public.foods
+insert into diario.foods
   (owner_id, source, source_ref, ${columns.join(', ')})
 values
 ${rows.join(',\n')}

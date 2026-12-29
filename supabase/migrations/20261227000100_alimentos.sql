@@ -1,6 +1,6 @@
 -- Gerado por scripts/gerar-alimentos.ts; não editar à mão. Fontes em dados/LEIA-ME.md.
 -- owner_id é null explícito: o padrão da coluna é auth.uid().
-insert into public.foods
+insert into diario.foods
   (owner_id, source, source_ref, name, kcal_100g, carbs_100g, protein_100g, fat_100g, portion_label, portion_grams, search_terms, popular)
 values
   (null, 'taco', '1', 'Arroz, integral, cozido', 123.53, 25.81, 2.59, 1, '1 colher de servir', 63, null, false),

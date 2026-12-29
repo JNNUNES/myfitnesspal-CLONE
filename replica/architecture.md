@@ -24,6 +24,8 @@ Em `supabase/migrations/20261227000000_inicial.sql`: 5 tabelas e 2 funções cha
 - `diary_entries`: registros, com cópia dos nutrientes do momento.
 - `weight_entries`: um peso por dia.
 
+Tudo fica no schema `diario`, porque o projeto do Supabase é dividido com outro app, que usa `public`. O schema precisa estar em "Exposed schemas" na Data API. As migrações são aplicadas pelo SQL Editor, para não entrar no histórico de migrações do outro app.
+
 Acesso: row level security em todas. Cada pessoa vê só os próprios dados, mais os alimentos públicos. Sem login não há acesso.
 
 Mudanças em relação ao mapa inicial: a medida caseira virou dois campos em `foods` (dispensa a tabela FoodPortion), e os macros da meta são guardados em percentual.
@@ -44,7 +46,7 @@ Todas exigem login, exceto as de autenticação.
 | insert `diary_entries` (id gerado no app) | registra; o banco copia os nutrientes | F02 |
 | update, delete `diary_entries` | corrige quantidade, refeição ou dia | F03 |
 | upsert, select, delete `weight_entries` | peso | F04 |
-| rpc `delete_account()` | apaga a conta e todos os dados | F05 |
+| rpc `delete_account()` | apaga todos os dados do diário; o login fica, pois serve ao outro app | F05 |
 
 ## Cálculo da meta
 
@@ -60,8 +62,8 @@ Os itens 3 a 5 são padrões iniciais e devem ser revisados por nutricionista an
 
 - **Datas:** diário e peso usam a data local do aparelho, não um horário em UTC. Registrar às 23h não pode cair no dia seguinte.
 - **Toque duplo:** o app gera o `id` do registro; o segundo envio é recusado pelo banco.
-- **LGPD:** dados de saúde são sensíveis. Consentimento específico no cadastro, exclusão completa pelo app, nenhum dado pessoal em logs ou URLs. O texto jurídico precisa de revisão profissional.
-- **E-mail:** o envio padrão do Supabase serve só para testes. Um serviço próprio é necessário antes do lançamento.
+- **LGPD:** dados de saúde são sensíveis. Consentimento específico no cadastro, exclusão dos dados pelo app (apagar também o login exige um projeto separado, antes do lançamento), nenhum dado pessoal em logs ou URLs. O texto jurídico precisa de revisão profissional.
+- **E-mail:** o envio padrão do Supabase só entrega para membros da organização, e o link de confirmação abre o endereço do outro app. Um serviço próprio é necessário antes do lançamento.
 - **Pausa do plano gratuito:** o projeto pausa após uma semana com pouco uso.
 - **TACO:** confirmar com a Unicamp o uso comercial e exibir o crédito em S14.
 - **Busca:** varre a tabela inteira. Serve para a TACO e alimentos próprios; precisa de índice antes do Open Food Facts.

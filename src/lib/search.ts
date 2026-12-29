@@ -5,7 +5,7 @@ const IGNORED = new Set(['de', 'da', 'do', 'das', 'dos']);
 const plain = (text: string) =>
   text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Mesma regra de public.search_foods no banco; tests/db.test.ts compara as duas. */
+/** Mesma regra de diario.search_foods no banco; tests/db.test.ts compara as duas. */
 export function searchFoods<F extends Searchable>(foods: F[], query: string, limit = 50): F[] {
   const words = plain(query)
     .split(' ')

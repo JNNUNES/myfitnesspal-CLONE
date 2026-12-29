@@ -96,6 +96,7 @@ test('peso válido é aceito; data futura e peso impossível não', () => {
 
 test('erros técnicos viram mensagens claras', () => {
   assert.match(errorMessage({ code: 'invalid_credentials' }), /E-mail ou senha/);
+  assert.match(errorMessage({ code: 'email_address_not_authorized' }), /autorizados/);
   assert.match(errorMessage({ code: 'email_not_confirmed' }), /Confirme seu e-mail/);
   assert.match(errorMessage({ name: 'AuthRetryableFetchError', message: '' }), /conexão/);
   assert.match(errorMessage(new TypeError('Failed to fetch')), /conexão/);

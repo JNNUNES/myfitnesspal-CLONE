@@ -18,7 +18,7 @@ const db = new PGlite({ extensions: { unaccent } });
 async function as(user: string | null, sql: string, params: unknown[] = []) {
   return db.transaction(async (tx) => {
     await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [user ?? '']);
-    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
+    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}; set local search_path = diario, public, extensions`);
     return (await tx.query<Record<string, any>>(sql, params)).rows;
   });
 }
@@ -49,11 +49,14 @@ before(async () => {
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema public, auth, extensions to anon, authenticated;
     insert into auth.users values ('${ANA}'), ('${BIA}');
+    -- Outro app no mesmo projeto do Supabase, com uma tabela de mesmo nome
+    create table public.profiles (user_id uuid primary key references auth.users (id) on delete cascade, name text);
+    insert into public.profiles values ('${ANA}', 'Ana no outro app'), ('${BIA}', 'Bia no outro app');
   `);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(file, dir), 'utf8'));
   await db.exec(`
-    insert into foods (id, owner_id, source, source_ref, name, kcal_100g, carbs_100g, protein_100g, fat_100g) values
+    insert into diario.foods (id, owner_id, source, source_ref, name, kcal_100g, carbs_100g, protein_100g, fat_100g) values
       ('${RICE}', null, 'taco', 'teste', 'Zzz de teste', 128, 28.1, 2.5, 0.2);
   `);
 });
@@ -159,10 +162,10 @@ test('ninguém altera, exclui ou cria alimentos públicos pelo app', async () =>
 
 test('visitante sem login não acessa nada', async () => {
   for (const table of ['profiles', 'goals', 'foods', 'diary_entries', 'weight_entries']) {
-    await assert.rejects(as(null, `select * from ${table}`), DENIED, table);
+    await assert.rejects(as(null, `select * from diario.${table}`), DENIED, table);
   }
-  await assert.rejects(as(null, `select * from search_foods('arroz')`), DENIED);
-  await assert.rejects(as(null, `select delete_account()`), DENIED);
+  await assert.rejects(as(null, `select * from diario.search_foods('arroz')`), DENIED);
+  await assert.rejects(as(null, `select diario.delete_account()`), DENIED);
 });
 
 test('a busca do banco devolve o mesmo que a do modo de demonstração', async () => {
@@ -180,9 +183,9 @@ test('os alimentos da própria pessoa vêm antes dos públicos', async () => {
 });
 
 test('repetir a carga atualiza os alimentos sem duplicar nem trocar o id', async () => {
-  const snapshot = async () => (await db.query(`select id, name, kcal_100g from foods where source <> 'user' order by id`)).rows;
+  const snapshot = async () => (await db.query(`select id, name, kcal_100g from diario.foods where source <> 'user' order by id`)).rows;
   const before = await snapshot();
-  await db.exec(`update foods set kcal_100g = 1 where source_ref = '3'`);
+  await db.exec(`update diario.foods set kcal_100g = 1 where source_ref = '3'`);
   await db.exec(readFileSync(new URL('../supabase/migrations/20261227000100_alimentos.sql', import.meta.url), 'utf8'));
   assert.deepEqual(await snapshot(), before);
   assert.equal(before.length, foods.length + 1);
@@ -197,16 +200,30 @@ test('o banco recusa menor de idade, meta baixa demais e macros que não somam 1
   await assert.rejects(as(BIA, goal, [2000, 40]), CHECK);
 });
 
-test('excluir a conta apaga só os dados da própria pessoa', async () => {
+test('excluir a conta apaga só os dados da pessoa neste app, sem tirar o acesso dela ao outro', async () => {
   await as(BIA, `insert into weight_entries (entry_date, weight_kg) values ('2026-12-03', 60)`);
+  await as(BIA, `insert into goals (starts_on, kcal, carbs_pct, protein_pct, fat_pct) values ('2026-12-03', 2000, 50, 20, 30)`);
+  await as(BIA, `insert into profiles (birth_date, sex, height_cm, activity_level, objective, consent_version)
+                 values ('1990-01-01', 'female', 165, 'light', 'lose', 'v1')`);
   const bolo = await addFood(BIA, 'Bolo da Bia');
   await addEntry(BIA, bolo.id);
   await as(BIA, `select delete_account()`);
-  const { rows } = await db.query<{ n: number }>(
-    `select (select count(*) from weight_entries where user_id = $1)::int + (select count(*) from diary_entries where user_id = $1)::int
-          + (select count(*) from foods where owner_id = $1)::int + (select count(*) from auth.users where id = $1)::int as n`,
-    [BIA],
-  );
-  assert.equal(rows[0].n, 0);
+  for (const table of ['diary_entries', 'weight_entries', 'goals', 'profiles', 'foods']) {
+    const owner = table === 'foods' ? 'owner_id' : 'user_id';
+    const { rows } = await db.query(`select 1 from diario.${table} where ${owner} = $1`, [BIA]);
+    assert.equal(rows.length, 0, table);
+  }
   assert.ok((await as(ANA, `select * from weight_entries`)).length > 0);
+  assert.equal((await db.query(`select 1 from auth.users where id = $1`, [BIA])).rows.length, 1);
+});
+
+test('nada muda no outro app: só a tabela dele continua em public, com os mesmos dados', async () => {
+  const { rows } = await db.query(`select tablename from pg_tables where schemaname = 'public'`);
+  assert.deepEqual(rows, [{ tablename: 'profiles' }]);
+  const { rows: functions } = await db.query(
+    `select proname from pg_proc where pronamespace = 'public'::regnamespace`,
+  );
+  assert.deepEqual(functions, []);
+  const { rows: names } = await db.query(`select name from public.profiles order by name`);
+  assert.deepEqual(names, [{ name: 'Ana no outro app' }, { name: 'Bia no outro app' }]);
 });

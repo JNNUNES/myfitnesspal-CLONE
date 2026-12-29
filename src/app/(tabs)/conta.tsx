@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { data } from '../../data';
+import { data, isDemo } from '../../data';
 import { ACTIVITIES, OBJECTIVES } from '../../labels';
 import { goalFor } from '../../lib/diary';
 import { errorMessage } from '../../lib/errors';
@@ -57,9 +57,9 @@ export default function Account() {
         <Button label="Sair" variant="quiet" busy={exit.busy} onPress={() => exit.run(() => data.signOut())} />
         <FieldError>{exit.error}</FieldError>
         <DeleteButton
-          label="Excluir conta e dados"
+          label="Excluir meus dados"
           confirmLabel="Excluir tudo para sempre"
-          warning="Isto apaga sua conta, meta, diário, pesos e alimentos criados. Não dá para desfazer."
+          warning={`Isto apaga sua meta, diário, pesos e alimentos criados. Não dá para desfazer.${isDemo ? '' : ' Seu login continua existindo, porque também vale para outro app nosso.'}`}
           busy={removal.busy}
           onConfirm={() => removal.run(() => data.deleteAccount())}
         />

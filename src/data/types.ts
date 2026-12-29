@@ -37,7 +37,7 @@ export interface DataSource {
   signUp(email: string, password: string): Promise<boolean>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
-  /** Apaga a conta e todos os dados, sem volta. */
+  /** Apaga todos os dados da pessoa neste app, sem volta, e sai. */
   deleteAccount(): Promise<void>;
 
   getGoals(): Promise<DatedGoal[]>;

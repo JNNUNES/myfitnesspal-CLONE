@@ -2,6 +2,7 @@ const BY_CODE: Record<string, string> = {
   invalid_credentials: 'E-mail ou senha incorretos.',
   email_not_confirmed: 'Confirme seu e-mail antes de entrar. Veja a mensagem que enviamos.',
   user_already_exists: 'Já existe uma conta com este e-mail.',
+  email_address_not_authorized: 'Por enquanto, só e-mails autorizados podem criar conta.',
   email_exists: 'Já existe uma conta com este e-mail.',
   weak_password: 'Escolha uma senha mais forte.',
   email_address_invalid: 'Este e-mail não é válido.',

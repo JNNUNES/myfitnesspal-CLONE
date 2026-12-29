@@ -17,7 +17,7 @@ export default function About() {
             ? 'No modo demonstração, tudo fica neste aparelho e nada é enviado pela internet.'
             : 'Seu e-mail serve para entrar na conta. Cada pessoa só tem acesso aos próprios registros.'}
         </T>
-        <T>Para apagar tudo, use "Excluir conta e dados" na tela Conta.</T>
+        <T>Para apagar tudo, use "Excluir meus dados" na tela Conta.{isDemo ? '' : ' Seu login continua existindo, porque também vale para outro app nosso.'}</T>
       </Card>
       <Card>
         <T variant="strong" role="heading" aria-level={2}>Saúde</T>

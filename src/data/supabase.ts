@@ -16,6 +16,7 @@ function check({ error }: { error: unknown }) {
 
 export function createSupabase(url: string, publishableKey: string): DataSource {
   const client = createClient(url, publishableKey, {
+    db: { schema: 'diario' },
     auth: { storage: localStorage, detectSessionInUrl: Platform.OS === 'web' },
   });
   if (Platform.OS !== 'web') {
