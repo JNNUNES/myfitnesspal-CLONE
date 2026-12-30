@@ -52,6 +52,7 @@ export default function Account() {
           onPress={() => router.push({ pathname: '/meta', params: { step: 'dados' } })}
         />
       </Card>
+      <Students />
       <View style={styles.actions}>
         <Button label="Privacidade e fontes" variant="secondary" onPress={() => router.push('/sobre')} />
         <Button label="Sair" variant="quiet" busy={exit.busy} onPress={() => exit.run(() => data.signOut())} />
@@ -59,13 +60,27 @@ export default function Account() {
         <DeleteButton
           label="Excluir meus dados"
           confirmLabel="Excluir tudo para sempre"
-          warning={`Isto apaga sua meta, diário, pesos e alimentos criados. Não dá para desfazer.${isDemo ? '' : ' Seu login continua existindo, porque também vale para outro app nosso.'}`}
+          warning={`Isto apaga sua meta, diário, pesos, alimentos criados e sugestões entre você e seu personal ou seus alunos. Não dá para desfazer.${isDemo ? '' : ' Seu login continua existindo, porque também vale para outro app nosso.'}`}
           busy={removal.busy}
           onConfirm={() => removal.run(() => data.deleteAccount())}
         />
         <FieldError>{removal.error}</FieldError>
       </View>
     </Screen>
+  );
+}
+
+/** Só aparece para quem é personal com algum aluno ativo. */
+function Students() {
+  const { value: students, error } = useLoad(() => data.getStudents(), []);
+  if (error) return <FieldError>Não foi possível verificar se você tem alunos.</FieldError>;
+  if (!students?.length) return null;
+  return (
+    <Card>
+      <T variant="strong" role="heading" aria-level={2}>Área do personal</T>
+      <T tone="text-muted">Monte uma sugestão de alimentação para cada aluno.</T>
+      <Button label={`Meus alunos (${students.length})`} variant="secondary" onPress={() => router.push('/alunos')} />
+    </Card>
   );
 }
 

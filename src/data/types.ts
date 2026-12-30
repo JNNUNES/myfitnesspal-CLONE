@@ -18,7 +18,14 @@ export type Food = Nutrients100g & {
 export type NewFood = Omit<Food, 'source'>;
 
 export type NewEntry = { id: string; entry_date: string; meal: Meal; food_id: string; grams: number };
-export type Entry = Omit<NewEntry, 'food_id'> & Nutrients100g & Totals & { food_id: string | null; food_name: string };
+type Eaten = Nutrients100g & Totals & { id: string; meal: Meal; grams: number; food_id: string | null; food_name: string };
+/** suggestion_id aponta para o item da sugestão do personal que a pessoa seguiu. */
+export type Entry = Eaten & { entry_date: string; suggestion_id: string | null };
+
+/** Item da sugestão que o personal monta para um aluno. */
+export type Suggested = Eaten & { student_id: string };
+export type NewSuggested = Omit<NewEntry, 'entry_date'> & { student_id: string };
+export type Student = { id: string; name: string; goal_kcal: number | null; suggestion_kcal: number | null };
 
 export type Profile = {
   birth_date: string;
@@ -65,4 +72,22 @@ export interface DataSource {
   addEntry(entry: NewEntry): Promise<void>;
   updateEntry(id: string, changes: Pick<NewEntry, 'grams' | 'meal'>): Promise<void>;
   deleteEntry(id: string): Promise<void>;
+
+  /** A sugestão que a própria pessoa recebeu do personal. */
+  getMySuggestion(): Promise<Suggested[]>;
+  /** Registra os itens no diário. Um item já registrado no dia não duplica. */
+  follow(day: string, items: Suggested[]): Promise<void>;
+
+  /** Alunos ativos de quem chama. Vazio para quem não é personal. */
+  getStudents(): Promise<Student[]>;
+  /** A sugestão que quem chama montou para o aluno. */
+  getSuggestion(studentId: string): Promise<Suggested[]>;
+  getSuggested(id: string): Promise<Suggested>;
+  /** Repetir o mesmo id não duplica o item. */
+  addSuggested(item: NewSuggested): Promise<void>;
+  updateSuggested(id: string, changes: Pick<NewSuggested, 'grams' | 'meal'>): Promise<void>;
+  /** O que o aluno já registrou continua no diário dele. */
+  deleteSuggested(id: string): Promise<void>;
+  /** Só copia se o aluno de destino ainda não tiver sugestão. */
+  copySuggestion(fromStudentId: string, toStudentId: string): Promise<void>;
 }

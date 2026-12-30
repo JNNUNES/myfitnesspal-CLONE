@@ -36,6 +36,8 @@ function Routes() {
         <Stack.Screen name="porcao" options={{ title: 'Quantidade' }} />
         <Stack.Screen name="alimento" options={{ title: 'Seu alimento' }} />
         <Stack.Screen name="peso" options={{ title: 'Peso' }} />
+        <Stack.Screen name="alunos" options={{ title: 'Meus alunos' }} />
+        <Stack.Screen name="sugestao" options={{ title: 'Sugestão do aluno' }} />
         <Stack.Screen name="meta" options={{ title: 'Mudar meta' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'onboarding'} redirectTo="(tabs)">

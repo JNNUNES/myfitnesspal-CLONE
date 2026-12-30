@@ -1,9 +1,12 @@
-import { nutrientsFor, uniqueFoods } from '../lib/diary.ts';
+import { nutrientsFor, sumTotals, uniqueFoods } from '../lib/diary.ts';
 import { searchFoods } from '../lib/search.ts';
 import publicFoods from './foods.json' with { type: 'json' };
-import type { DataSource, DatedGoal, Entry, Food, Profile, Weight } from './types.ts';
+import type { DataSource, DatedGoal, Entry, Food, Profile, Suggested, Weight } from './types.ts';
 
 const KEY = 'ifapp-demo';
+// Na demonstração a pessoa faz os dois papéis: é o personal e também o primeiro aluno
+const ME = 'demo-eu';
+const STUDENTS = [{ id: ME, name: 'Você' }, { id: 'demo-aluno', name: 'Aluno de exemplo' }];
 
 type OwnFood = Food & { search_terms: null; popular: false };
 type State = {
@@ -13,8 +16,9 @@ type State = {
   weights: Weight[];
   foods: OwnFood[];
   entries: Entry[];
+  suggestions: Suggested[];
 };
-const empty = (): State => ({ signedIn: false, profile: null, goals: [], weights: [], foods: [], entries: [] });
+const empty = (): State => ({ signedIn: false, profile: null, goals: [], weights: [], foods: [], entries: [], suggestions: [] });
 
 /** Funciona sem conta nem internet. Os dados ficam só neste aparelho. */
 export function createDemo(storage: Pick<Storage, 'getItem' | 'setItem'>): DataSource {
@@ -42,6 +46,13 @@ export function createDemo(storage: Pick<Storage, 'getItem' | 'setItem'>): DataS
     return value;
   };
   const entry = (id: string) => required(state.entries.find((e) => e.id === id));
+  const suggested = (id: string) => required(state.suggestions.find((s) => s.id === id));
+  const suggestionOf = (studentId: string) => state.suggestions.filter((s) => s.student_id === studentId);
+  const copyFood = (id: string, grams: number) => {
+    const { name, kcal_100g, carbs_100g, protein_100g, fat_100g } = required(food(id));
+    const nutrients = { kcal_100g, carbs_100g, protein_100g, fat_100g };
+    return { food_name: name, ...nutrients, ...nutrientsFor(nutrients, grams) };
+  };
 
   return {
     onSession(listener) {
@@ -106,7 +117,7 @@ export function createDemo(storage: Pick<Storage, 'getItem' | 'setItem'>): DataS
     async deleteFood(id) {
       if (!state.foods.some((f) => f.id === id)) return;
       state.foods = state.foods.filter((f) => f.id !== id);
-      state.entries.forEach((e) => {
+      [...state.entries, ...state.suggestions].forEach((e) => {
         if (e.food_id === id) e.food_id = null;
       });
       save();
@@ -119,9 +130,7 @@ export function createDemo(storage: Pick<Storage, 'getItem' | 'setItem'>): DataS
     },
     async addEntry(added) {
       if (state.entries.some((e) => e.id === added.id)) return;
-      const { name, kcal_100g, carbs_100g, protein_100g, fat_100g } = required(food(added.food_id));
-      const nutrients = { kcal_100g, carbs_100g, protein_100g, fat_100g };
-      state.entries.push({ ...added, food_name: name, ...nutrients, ...nutrientsFor(nutrients, added.grams) });
+      state.entries.push({ ...added, suggestion_id: null, ...copyFood(added.food_id, added.grams) });
       save();
     },
     async updateEntry(id, changes) {
@@ -131,6 +140,54 @@ export function createDemo(storage: Pick<Storage, 'getItem' | 'setItem'>): DataS
     },
     async deleteEntry(id) {
       state.entries = state.entries.filter((e) => e.id !== id);
+      save();
+    },
+    async getMySuggestion() {
+      return suggestionOf(ME);
+    },
+    async follow(day, items) {
+      for (const { student_id: _, ...item } of items) {
+        if (state.entries.some((e) => e.entry_date === day && e.suggestion_id === item.id)) continue;
+        state.entries.push({ ...item, id: `${day}-${item.id}`, entry_date: day, suggestion_id: item.id });
+      }
+      save();
+    },
+    async getStudents() {
+      return STUDENTS.map((student) => {
+        const items = suggestionOf(student.id);
+        return {
+          ...student,
+          goal_kcal: student.id === ME ? (state.goals.at(-1)?.kcal ?? null) : null,
+          suggestion_kcal: items.length > 0 ? sumTotals(items).kcal : null,
+        };
+      });
+    },
+    async getSuggestion(studentId) {
+      return suggestionOf(studentId);
+    },
+    async getSuggested(id) {
+      return suggested(id);
+    },
+    async addSuggested(added) {
+      if (state.suggestions.some((s) => s.id === added.id)) return;
+      state.suggestions.push({ ...added, ...copyFood(added.food_id, added.grams) });
+      save();
+    },
+    async updateSuggested(id, changes) {
+      const current = suggested(id);
+      Object.assign(current, changes, nutrientsFor(current, changes.grams));
+      save();
+    },
+    async deleteSuggested(id) {
+      state.suggestions = state.suggestions.filter((s) => s.id !== id);
+      state.entries.forEach((e) => {
+        if (e.suggestion_id === id) e.suggestion_id = null;
+      });
+      save();
+    },
+    async copySuggestion(from, to) {
+      if (suggestionOf(to).length > 0) return;
+      state.suggestions.push(...suggestionOf(from).map((s) => ({ ...s, id: `${to}-${s.id}`, student_id: to })));
       save();
     },
   };

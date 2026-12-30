@@ -12,17 +12,17 @@ import { useLoad } from '../useLoad';
 import { Button, DeleteButton, Field, FieldError, LoadError, Loading, Screen, T } from '../ui/components';
 import { space } from '../ui/theme';
 
-type Params = { foodId?: string; name?: string; day?: string; meal?: string };
+type Params = { foodId?: string; name?: string; day?: string; student?: string; meal?: string };
 
 export default function OwnFood() {
-  const { foodId, name = '', day, meal } = useLocalSearchParams<Params>();
+  const { foodId, name = '', day, student, meal } = useLocalSearchParams<Params>();
   const { value, error, reload } = useLoad(async () => ({ food: foodId ? await data.getFood(foodId) : null }), [foodId]);
   if (error) return <LoadError message={errorMessage(error)} onRetry={reload} />;
   if (!value) return <Loading />;
-  return <FoodForm food={value.food} name={name} context={{ day, meal }} />;
+  return <FoodForm food={value.food} name={name} context={{ day, student, meal }} />;
 }
 
-function FoodForm({ food, name, context }: { food: Food | null; name: string; context: Pick<Params, 'day' | 'meal'> }) {
+function FoodForm({ food, name, context }: { food: Food | null; name: string; context: Pick<Params, 'day' | 'student' | 'meal'> }) {
   const [id] = useState(() => food?.id ?? randomUUID());
   const [form, setForm] = useState<Form>(
     food
@@ -83,7 +83,7 @@ function FoodForm({ food, name, context }: { food: Food | null; name: string; co
             busy={busy}
             onConfirm={() => run(async () => {
               await data.deleteFood(id);
-              router.dismissTo('/');
+              router.dismissTo(context.student ? { pathname: '/sugestao', params: { student: context.student } } : '/');
             })}
           />
         ) : null}

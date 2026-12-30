@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { uniqueFoods } from '../lib/diary.ts';
-import type { DataSource, DatedGoal, Entry, Food, Profile, Weight } from './types.ts';
+import type { DataSource, DatedGoal, Entry, Food, Profile, Student, Suggested, Weight } from './types.ts';
 
 const FOOD = 'id, source, name, kcal_100g, carbs_100g, protein_100g, fat_100g, portion_label, portion_grams';
 const DUPLICATE = '23505';
@@ -24,6 +24,12 @@ export function createSupabase(url: string, publishableKey: string): DataSource 
       state === 'active' ? client.auth.startAutoRefresh() : client.auth.stopAutoRefresh(),
     );
   }
+
+  const userId = async () => {
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    return data.session?.user.id ?? '';
+  };
 
   return {
     onSession(listener) {
@@ -104,6 +110,44 @@ export function createSupabase(url: string, publishableKey: string): DataSource 
     },
     async deleteEntry(id) {
       check(await client.from('diary_entries').delete().eq('id', id));
+    },
+    async getMySuggestion() {
+      // Quem é personal também enxerga as que montou, por isso o filtro
+      return unwrap<Suggested[]>(
+        await client.from('suggestion_items').select('*').eq('student_id', await userId()).order('created_at'),
+      );
+    },
+    async follow(day, items) {
+      check(
+        await client.from('diary_entries').upsert(
+          items.map(({ id, meal, grams }) => ({ entry_date: day, meal, grams, suggestion_id: id })),
+          { onConflict: 'user_id,entry_date,suggestion_id', ignoreDuplicates: true },
+        ),
+      );
+    },
+    async getStudents() {
+      return unwrap<Student[]>(await client.rpc('my_students'));
+    },
+    async getSuggestion(studentId) {
+      return unwrap<Suggested[]>(
+        await client.from('suggestion_items').select('*').eq('student_id', studentId).eq('trainer_id', await userId()).order('created_at'),
+      );
+    },
+    async getSuggested(id) {
+      return unwrap<Suggested>(await client.from('suggestion_items').select('*').eq('id', id).single());
+    },
+    async addSuggested(item) {
+      const { error } = await client.from('suggestion_items').insert(item);
+      if (error && error.code !== DUPLICATE) throw error;
+    },
+    async updateSuggested(id, changes) {
+      check(await client.from('suggestion_items').update(changes).eq('id', id));
+    },
+    async deleteSuggested(id) {
+      check(await client.from('suggestion_items').delete().eq('id', id));
+    },
+    async copySuggestion(fromStudentId, toStudentId) {
+      check(await client.rpc('copy_suggestion', { from_student: fromStudentId, to_student: toStudentId }));
     },
   };
 }

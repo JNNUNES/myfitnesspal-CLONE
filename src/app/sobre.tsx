@@ -17,6 +17,10 @@ export default function About() {
             ? 'No modo demonstração, tudo fica neste aparelho e nada é enviado pela internet.'
             : 'Seu e-mail serve para entrar na conta. Cada pessoa só tem acesso aos próprios registros.'}
         </T>
+        <T>
+          Se você tem um personal no nosso app de treinos, ele vê seu nome e sua meta de calorias para montar uma sugestão de
+          alimentação. Ele não vê seu diário nem seu peso.
+        </T>
         <T>Para apagar tudo, use "Excluir meus dados" na tela Conta.{isDemo ? '' : ' Seu login continua existindo, porque também vale para outro app nosso.'}</T>
       </Card>
       <Card>

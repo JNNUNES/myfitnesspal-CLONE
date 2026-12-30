@@ -1,22 +1,35 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { data, isDemo } from '../../data';
-import type { DatedGoal, Entry, Totals } from '../../data/types';
+import type { DatedGoal, Totals } from '../../data/types';
 import { goalFor, sumTotals } from '../../lib/diary';
 import { errorMessage } from '../../lib/errors';
 import { addDays, dayLabel, formatNumber, today } from '../../lib/format';
 import { macroGrams } from '../../lib/goal';
 import { MEALS } from '../../labels';
 import { useLoad } from '../../useLoad';
-import { Button, Card, LoadError, Loading, Notice, Progress, Screen, T } from '../../ui/components';
-import { color, size, space } from '../../ui/theme';
+import { Button, Card, Choice, LoadError, Loading, Notice, Progress, Screen, T } from '../../ui/components';
+import { MealCard } from '../../ui/MealCard';
+import { Suggestion } from '../../ui/Suggestion';
+import { space } from '../../ui/theme';
+
+const VIEWS = [
+  { value: 'diary', label: 'O que comi' },
+  { value: 'suggestion', label: 'Sugestão do personal' },
+] as const;
 
 export default function Diary() {
   const [day, setDay] = useState(today);
+  const [view, setView] = useState<(typeof VIEWS)[number]['value']>('diary');
   const { value, error, reload } = useLoad(async () => {
-    const [goals, entries] = await Promise.all([data.getGoals(), data.getEntries(day)]);
-    return { day, entries, goal: goalFor(goals, day) };
+    const [goals, entries, suggestion] = await Promise.all([
+      data.getGoals(),
+      data.getEntries(day),
+      // Se só a sugestão falhar, o diário continua funcionando
+      data.getMySuggestion().catch(() => null),
+    ]);
+    return { day, entries, suggestion, goal: goalFor(goals, day) };
   }, [day]);
   const label = dayLabel(day, today());
 
@@ -34,14 +47,21 @@ export default function Diary() {
       ) : (
         <>
           <Summary goal={value.goal} totals={sumTotals(value.entries)} />
-          {MEALS.map((meal) => (
-            <MealCard
-              key={meal.value}
-              label={meal.label}
-              entries={value.entries.filter((entry) => entry.meal === meal.value)}
-              onAdd={() => router.push({ pathname: '/buscar', params: { day, meal: meal.value } })}
-            />
-          ))}
+          {value.suggestion === null ? <Notice tone="warning">Não foi possível abrir a sugestão do seu personal agora.</Notice> : null}
+          {value.suggestion?.length ? <Choice label="Mostrar" options={VIEWS} value={view} onChange={setView} /> : null}
+          {value.suggestion?.length && view === 'suggestion' ? (
+            <Suggestion day={day} items={value.suggestion} entries={value.entries} onChange={reload} />
+          ) : (
+            MEALS.map((meal) => (
+              <MealCard
+                key={meal.value}
+                label={meal.label}
+                items={value.entries.filter((entry) => entry.meal === meal.value)}
+                onOpen={(entry) => router.push({ pathname: '/porcao', params: { entryId: entry.id } })}
+                onAdd={() => router.push({ pathname: '/buscar', params: { day, meal: meal.value } })}
+              />
+            ))
+          )}
         </>
       )}
       {isDemo ? <Notice>Modo demonstração: seus dados ficam só neste aparelho.</Notice> : null}
@@ -82,39 +102,9 @@ function Macro({ label, value, goal }: { label: string; value: number; goal: num
   );
 }
 
-function MealCard({ label, entries, onAdd }: { label: string; entries: Entry[]; onAdd: () => void }) {
-  return (
-    <Card>
-      <View style={styles.row}>
-        <T variant="strong" role="heading" aria-level={2}>{label}</T>
-        {entries.length > 0 ? <T variant="strong" style={styles.numbers}>{formatNumber(sumTotals(entries).kcal)} kcal</T> : null}
-      </View>
-      {entries.map((entry) => (
-        <Pressable
-          key={entry.id}
-          role="button"
-          aria-label={`Editar ${entry.food_name}, ${formatNumber(entry.grams)} gramas, ${formatNumber(entry.kcal)} calorias`}
-          onPress={() => router.push({ pathname: '/porcao', params: { entryId: entry.id } })}
-          style={[styles.row, styles.entry]}
-        >
-          <View style={styles.name}>
-            <T>{entry.food_name}</T>
-            <T variant="sm" tone="text-muted">{formatNumber(entry.grams, 1)} g</T>
-          </View>
-          <T style={styles.numbers}>{formatNumber(entry.kcal)}</T>
-        </Pressable>
-      ))}
-      <Button label="Adicionar" accessibilityLabel={`Adicionar em ${label}`} variant="secondary" onPress={onAdd} />
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   days: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   numbers: { fontVariant: ['tabular-nums'] },
   macros: { flexDirection: 'row', gap: space.lg },
   macro: { flex: 1, gap: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg },
-  entry: { minHeight: size.touch, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: color.border },
-  name: { flex: 1 },
 });

@@ -1,6 +1,6 @@
 # Arquitetura: diário alimentar IF-APP
 
-Data: 2026-12-27. Situação: app ligado ao Supabase. As duas migrações foram aplicadas em 2026-12-29. Em 2026-12-30, no navegador, foram testados com conta real: login, cadastro inicial, busca, registrar, editar e excluir refeição, alimento próprio e peso. Faltam testar no celular, a criação de conta nova e a exclusão dos dados.
+Data: 2026-12-27. Situação: app ligado ao Supabase. As duas migrações foram aplicadas em 2026-12-29. Em 2026-12-30, no navegador, foram testados com conta real: login, cadastro inicial, busca, registrar, editar e excluir refeição, alimento próprio e peso. Faltam testar no celular, a criação de conta nova e a exclusão dos dados. A sugestão do personal está pronta e testada em demonstração; a migração dela (`20261230000000_sugestao_do_personal.sql`) ainda não foi aplicada no Supabase.
 
 ## Tecnologia
 
@@ -23,6 +23,17 @@ Em `supabase/migrations/20261227000000_inicial.sql`: 5 tabelas e 2 funções cha
 - `foods`: base pública (TACO, mais 5 alimentos do USDA) e alimentos próprios.
 - `diary_entries`: registros, com cópia dos nutrientes do momento.
 - `weight_entries`: um peso por dia.
+- `suggestion_items` (segunda migração de estrutura): sugestão do personal, item por item, com cópia dos nutrientes.
+
+### Sugestão do personal
+
+- O vínculo entre personal e aluno é do app de treinos (`public.trainer_students`, status `active`). O diário só lê, por funções, sem criar dependência que impeça o outro app de mudar as tabelas dele.
+- Uma sugestão por aluno, igual todos os dias. O personal pode copiar a de outro aluno quando a de destino está vazia.
+- O aluno registra um item ou a refeição toda; `diary_entries.suggestion_id` impede repetir o item no mesmo dia. Mudar ou apagar a sugestão não altera o diário.
+- O personal vê só o nome e a meta de calorias do aluno. Diário e peso continuam privados.
+- Se o vínculo termina, a sugestão some para os dois.
+- Prescrever dieta é atividade de nutricionista: o app chama de "sugestão" e avisa nas duas telas. Precisa de revisão jurídica antes do lançamento.
+- Limite: com dois personais ativos, o aluno vê as duas sugestões somadas.
 
 Tudo fica no schema `diario`, porque o projeto do Supabase é dividido com outro app, que usa `public`. O schema precisa estar em "Exposed schemas" na Data API. A estrutura é aplicada pelo SQL Editor e os alimentos por importação de CSV, para não entrar no histórico de migrações do outro app.
 
@@ -46,6 +57,9 @@ Todas exigem login, exceto as de autenticação.
 | insert `diary_entries` (id gerado no app) | registra; o banco copia os nutrientes | F02 |
 | update, delete `diary_entries` | corrige quantidade, refeição ou dia | F03 |
 | upsert, select, delete `weight_entries` | peso | F04 |
+| select, insert, update, delete `suggestion_items` | o personal monta a sugestão do aluno | F06 |
+| rpc `my_students()`, `copy_suggestion(de, para)` | lista os alunos ativos; copia uma sugestão | F06 |
+| insert `diary_entries` com `suggestion_id` | o aluno registra o que seguiu | F06 |
 | rpc `delete_account()` | apaga todos os dados do diário; o login fica, pois serve ao outro app | F05 |
 
 ## Cálculo da meta

@@ -16,24 +16,32 @@ import { space } from '../ui/theme';
 type Item = Nutrients100g & { name: string; grams: number; meal: Meal; own: boolean; portion: { label: string; grams: number } | null };
 
 export default function Portion() {
-  const { entryId, foodId, day, meal } = useLocalSearchParams<{ entryId?: string; foodId?: string; day?: string; meal?: string }>();
+  // Com student, a tela monta a sugestão do aluno em vez de registrar no diário
+  const { entryId, itemId, foodId, day, student, meal } = useLocalSearchParams<{
+    entryId?: string;
+    itemId?: string;
+    foodId?: string;
+    day?: string;
+    student?: string;
+    meal?: string;
+  }>();
   const { value, error, reload } = useLoad(async (): Promise<Item> => {
-    if (entryId) {
-      const entry = await data.getEntry(entryId);
+    if (entryId || itemId) {
+      const entry = await (itemId ? data.getSuggested(itemId) : data.getEntry(entryId!));
       return { ...entry, name: entry.food_name, own: false, portion: null };
     }
     const food = await data.getFood(foodId ?? '');
     const portion = food.portion_label && food.portion_grams ? { label: food.portion_label, grams: food.portion_grams } : null;
     return { ...food, grams: portion?.grams ?? 100, meal: isMeal(meal) ? meal : 'snack', own: food.source === 'user', portion };
-  }, [entryId, foodId, meal]);
+  }, [entryId, itemId, foodId, meal]);
 
   if (error) return <LoadError message={errorMessage(error)} onRetry={reload} />;
   if (!value) return <Loading />;
   // A chave recomeça o formulário se a medida mudar ao editar o alimento
-  return <PortionForm key={JSON.stringify(value.portion)} item={value} entryId={entryId} foodId={foodId} day={day ?? today()} />;
+  return <PortionForm key={JSON.stringify(value.portion)} item={value} savedId={itemId ?? entryId} foodId={foodId} day={day ?? today()} student={student} />;
 }
 
-function PortionForm({ item, entryId, foodId, day }: { item: Item; entryId?: string; foodId?: string; day: string }) {
+function PortionForm({ item, savedId, foodId, day, student }: { item: Item; savedId?: string; foodId?: string; day: string; student?: string }) {
   const [newId] = useState(randomUUID);
   const [unit, setUnit] = useState<'portion' | 'grams'>(item.portion ? 'portion' : 'grams');
   const [amount, setAmount] = useState(item.portion ? '1' : inputNumber(item.grams));
@@ -51,7 +59,7 @@ function PortionForm({ item, entryId, foodId, day }: { item: Item; entryId?: str
     setError(undefined);
     try {
       await action();
-      router.dismissTo('/');
+      router.dismissTo(student ? { pathname: '/sugestao', params: { student } } : '/');
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -59,11 +67,10 @@ function PortionForm({ item, entryId, foodId, day }: { item: Item; entryId?: str
   }
   function save() {
     if (!valid) return setError('Informe uma quantidade maior que zero e de até 10 kg.');
-    run(() =>
-      entryId
-        ? data.updateEntry(entryId, { grams, meal })
-        : data.addEntry({ id: newId, entry_date: day, meal, food_id: foodId!, grams }),
-    );
+    const changes = { grams, meal };
+    if (savedId) return run(() => (student ? data.updateSuggested(savedId, changes) : data.updateEntry(savedId, changes)));
+    const added = { id: newId, food_id: foodId!, ...changes };
+    run(() => (student ? data.addSuggested({ ...added, student_id: student }) : data.addEntry({ ...added, entry_date: day })));
   }
 
   return (
@@ -97,13 +104,13 @@ function PortionForm({ item, entryId, foodId, day }: { item: Item; entryId?: str
       </Card>
       <FieldError>{error}</FieldError>
       <View style={styles.actions}>
-        <Button label={entryId ? 'Salvar' : 'Adicionar ao diário'} onPress={save} busy={busy} />
-        {entryId ? <DeleteButton busy={busy} onConfirm={() => run(() => data.deleteEntry(entryId))} /> : null}
+        <Button label={savedId ? 'Salvar' : student ? 'Adicionar à sugestão' : 'Adicionar ao diário'} onPress={save} busy={busy} />
+        {savedId ? <DeleteButton busy={busy} onConfirm={() => run(() => (student ? data.deleteSuggested(savedId) : data.deleteEntry(savedId)))} /> : null}
         {item.own ? (
           <Button
             label="Editar alimento"
             variant="quiet"
-            onPress={() => router.push({ pathname: '/alimento', params: { foodId, day, meal } })}
+            onPress={() => router.push({ pathname: '/alimento', params: { foodId, day, student, meal } })}
           />
         ) : null}
       </View>

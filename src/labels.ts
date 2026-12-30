@@ -1,4 +1,5 @@
-import type { Meal } from './data/types';
+import type { Meal, Student } from './data/types';
+import { formatNumber } from './lib/format';
 
 export const MEALS: readonly { value: Meal; label: string }[] = [
   { value: 'breakfast', label: 'Café da manhã' },
@@ -7,6 +8,12 @@ export const MEALS: readonly { value: Meal; label: string }[] = [
   { value: 'snack', label: 'Lanches' },
 ];
 export const isMeal = (value: unknown): value is Meal => MEALS.some((meal) => meal.value === value);
+
+export const studentName = ({ name }: Student) => name.trim() || 'Aluno sem nome';
+export const studentSummary = ({ goal_kcal, suggestion_kcal }: Student) =>
+  `${suggestion_kcal === null ? 'Sem sugestão' : `Sugestão de ${formatNumber(suggestion_kcal)} kcal`} · ${
+    goal_kcal === null ? 'ainda não definiu a meta' : `meta de ${formatNumber(goal_kcal)} kcal`
+  }`;
 
 export const ACTIVITIES = [
   { value: 'sedentary', label: 'Pouca', hint: 'Passo a maior parte do dia sentado' },

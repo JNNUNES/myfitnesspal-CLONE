@@ -143,3 +143,28 @@ test('demonstração: abre dados salvos por uma versão anterior', async () => {
   assert.deepEqual([await demo.getWeights(), await demo.getProfile()], [[], null]);
   assert.equal((await demo.getGoals()).length, 1);
 });
+
+test('demonstração: o personal monta, copia e corrige a sugestão, e o aluno registra sem duplicar', async () => {
+  const [me, other] = await demo.getStudents();
+  const [food] = await demo.searchFoods('arroz');
+  await demo.addSuggested({ id: 's1', student_id: me.id, meal: 'lunch', food_id: food.id, grams: 100 });
+  await demo.addSuggested({ id: 's2', student_id: me.id, meal: 'dinner', food_id: food.id, grams: 50 });
+  await demo.updateSuggested('s1', { grams: 200, meal: 'lunch' });
+  demo = open();
+  const items = await demo.getMySuggestion();
+  assert.deepEqual(items.map((i) => [i.id, i.kcal]), [['s1', food.kcal_100g * 2], ['s2', food.kcal_100g / 2]]);
+
+  await demo.follow(DAY, [items[0]]);
+  await demo.follow(DAY, items);
+  const entries = await demo.getEntries(DAY);
+  assert.deepEqual(entries.map((e) => [e.suggestion_id, e.kcal, e.meal]), [['s1', food.kcal_100g * 2, 'lunch'], ['s2', food.kcal_100g / 2, 'dinner']]);
+
+  await demo.copySuggestion(me.id, other.id);
+  await demo.copySuggestion(me.id, other.id);
+  assert.equal((await demo.getSuggestion(other.id)).length, 2);
+  assert.equal((await demo.getStudents())[1].suggestion_kcal, food.kcal_100g * 2.5);
+
+  await demo.deleteSuggested('s1');
+  assert.deepEqual((await demo.getSuggestion(me.id)).map((i) => i.id), ['s2']);
+  assert.deepEqual((await demo.getEntries(DAY)).map((e) => e.suggestion_id), [null, 's2']);
+});

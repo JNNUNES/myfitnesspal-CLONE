@@ -8,6 +8,11 @@ import { searchFoods } from '../src/lib/search.ts';
 
 const ANA = '00000000-0000-4000-8000-00000000000a';
 const BIA = '00000000-0000-4000-8000-00000000000b';
+const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
+const OUTRO_PERSONAL = '00000000-0000-4000-8000-0000000000c2';
+const ALUNO = '00000000-0000-4000-8000-0000000000d1';
+const ALUNA = '00000000-0000-4000-8000-0000000000d2';
+const EX_ALUNO = '00000000-0000-4000-8000-0000000000d3';
 const RICE = '00000000-0000-4000-8000-0000000000f1';
 const DENIED = { code: '42501' };
 const CHECK = { code: '23514' };
@@ -48,10 +53,18 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema public, auth, extensions to anon, authenticated;
-    insert into auth.users values ('${ANA}'), ('${BIA}');
-    -- Outro app no mesmo projeto do Supabase, com uma tabela de mesmo nome
-    create table public.profiles (user_id uuid primary key references auth.users (id) on delete cascade, name text);
-    insert into public.profiles values ('${ANA}', 'Ana no outro app'), ('${BIA}', 'Bia no outro app');
+    insert into auth.users values ('${ANA}'), ('${BIA}'), ('${PERSONAL}'), ('${OUTRO_PERSONAL}'), ('${ALUNO}'), ('${ALUNA}'), ('${EX_ALUNO}');
+    -- Outro app no mesmo projeto do Supabase: é dele o vínculo entre personal e aluno
+    create table public.profiles (id uuid primary key references auth.users (id) on delete cascade, name text not null default '');
+    insert into public.profiles values ('${ANA}', 'Ana no outro app'), ('${BIA}', 'Bia no outro app'),
+      ('${PERSONAL}', 'Personal'), ('${ALUNO}', 'Aluno'), ('${ALUNA}', 'Aluna'), ('${EX_ALUNO}', 'Ex-aluno');
+    create table public.trainer_students (org_id uuid, trainer_id uuid, student_id uuid, status text, primary key (org_id, trainer_id, student_id));
+    insert into public.trainer_students values
+      (gen_random_uuid(), '${PERSONAL}', '${ALUNO}', 'active'),
+      (gen_random_uuid(), '${PERSONAL}', '${ALUNO}', 'active'),
+      (gen_random_uuid(), '${PERSONAL}', '${ALUNA}', 'active'),
+      (gen_random_uuid(), '${PERSONAL}', '${EX_ALUNO}', 'ended');
+    alter table public.trainer_students enable row level security;
   `);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(file, dir), 'utf8'));
@@ -161,11 +174,14 @@ test('ninguém altera, exclui ou cria alimentos públicos pelo app', async () =>
 });
 
 test('visitante sem login não acessa nada', async () => {
-  for (const table of ['profiles', 'goals', 'foods', 'diary_entries', 'weight_entries']) {
+  for (const table of ['profiles', 'goals', 'foods', 'diary_entries', 'weight_entries', 'suggestion_items']) {
     await assert.rejects(as(null, `select * from diario.${table}`), DENIED, table);
   }
   await assert.rejects(as(null, `select * from diario.search_foods('arroz')`), DENIED);
   await assert.rejects(as(null, `select diario.delete_account()`), DENIED);
+  await assert.rejects(as(null, `select * from diario.my_students()`), DENIED);
+  await assert.rejects(as(null, `select diario.copy_suggestion($1, $2)`, [ALUNO, ALUNA]), DENIED);
+  await assert.rejects(as(null, `select diario.linked($1, $2)`, [PERSONAL, ALUNO]), DENIED);
 });
 
 test('a busca do banco devolve o mesmo que a do modo de demonstração', async () => {
@@ -217,13 +233,165 @@ test('excluir a conta apaga só os dados da pessoa neste app, sem tirar o acesso
   assert.equal((await db.query(`select 1 from auth.users where id = $1`, [BIA])).rows.length, 1);
 });
 
-test('nada muda no outro app: só a tabela dele continua em public, com os mesmos dados', async () => {
-  const { rows } = await db.query(`select tablename from pg_tables where schemaname = 'public'`);
-  assert.deepEqual(rows, [{ tablename: 'profiles' }]);
+test('nada muda no outro app: só as tabelas dele continuam em public, com os mesmos dados', async () => {
+  const { rows } = await db.query(`select tablename from pg_tables where schemaname = 'public' order by 1`);
+  assert.deepEqual(rows, [{ tablename: 'profiles' }, { tablename: 'trainer_students' }]);
   const { rows: functions } = await db.query(
     `select proname from pg_proc where pronamespace = 'public'::regnamespace`,
   );
   assert.deepEqual(functions, []);
-  const { rows: names } = await db.query(`select name from public.profiles order by name`);
+  // Uma dependência daqui impediria o outro app de mudar as próprias tabelas
+  const { rows: links } = await db.query(
+    `select conname from pg_constraint where connamespace = 'diario'::regnamespace and confrelid in (select oid from pg_class where relnamespace = 'public'::regnamespace)`,
+  );
+  assert.deepEqual(links, []);
+  await db.exec(`begin; drop table public.trainer_students; rollback`);
+  const { rows: names } = await db.query(`select name from public.profiles where name like '%outro app' order by name`);
   assert.deepEqual(names, [{ name: 'Ana no outro app' }, { name: 'Bia no outro app' }]);
+});
+
+// Sugestão do personal --------------------------------------------------------
+const suggest = (trainer: string, student: string, food: string = RICE, grams = 100) =>
+  as(trainer, `insert into suggestion_items (student_id, meal, food_id, grams) values ($1, 'lunch', $2, $3) returning *`, [
+    student,
+    food,
+    grams,
+  ]).then((rows) => rows[0]);
+
+// O comando é o que a biblioteca do Supabase envia ao usar upsert com ignoreDuplicates
+const follow = (user: string, item: Record<string, any>, day = '2026-12-30', grams = 100) =>
+  as(
+    user,
+    `insert into diary_entries (entry_date, meal, grams, suggestion_id) values ($1, 'lunch', $2, $3)
+     on conflict (user_id, entry_date, suggestion_id) do nothing returning *`,
+    [day, grams, item.id],
+  );
+
+const clearSuggestions = () => db.exec(`delete from diario.suggestion_items; delete from diario.diary_entries where user_id in ('${ALUNO}', '${ALUNA}')`);
+
+test('o personal monta a sugestão do próprio aluno, e só esse aluno a vê', async () => {
+  await clearSuggestions();
+  const item = await suggest(PERSONAL, ALUNO, RICE, 150);
+  assert.deepEqual([item.food_name, Number(item.kcal)], ['Zzz de teste', 192]);
+  const ids = async (user: string) => (await as(user, `select id from suggestion_items`)).map((r) => r.id);
+  assert.deepEqual(await ids(PERSONAL), [item.id]);
+  assert.deepEqual(await ids(ALUNO), [item.id]);
+  for (const other of [ALUNA, OUTRO_PERSONAL, EX_ALUNO, ANA]) assert.deepEqual(await ids(other), []);
+});
+
+test('ninguém cria sugestão para quem não é seu aluno ativo, nem em nome de outro personal', async () => {
+  await assert.rejects(suggest(OUTRO_PERSONAL, ALUNO), DENIED);
+  await assert.rejects(suggest(PERSONAL, EX_ALUNO), DENIED);
+  await assert.rejects(suggest(ALUNO, PERSONAL), DENIED);
+  await assert.rejects(suggest(ALUNO, ALUNO), DENIED);
+  await assert.rejects(
+    as(ALUNO, `insert into suggestion_items (trainer_id, student_id, meal, food_id, grams) values ($1, $2, 'lunch', $3, 1)`, [PERSONAL, ALUNO, RICE]),
+    DENIED,
+  );
+});
+
+test('o aluno não altera a sugestão, e o personal só muda quantidade e refeição', async () => {
+  await clearSuggestions();
+  const item = await suggest(PERSONAL, ALUNO);
+  assert.equal((await as(ALUNO, `update suggestion_items set grams = 1 returning 1`)).length, 0);
+  assert.equal((await as(ALUNO, `delete from suggestion_items returning 1`)).length, 0);
+  const [changed] = await as(PERSONAL, `update suggestion_items set grams = 200, meal = 'dinner' where id = $1 returning kcal`, [item.id]);
+  assert.equal(Number(changed.kcal), 256);
+  await assert.rejects(as(PERSONAL, `update suggestion_items set student_id = $1`, [ALUNA]), DENIED);
+  await assert.rejects(as(PERSONAL, `update suggestion_items set kcal_100g = 1`), DENIED);
+});
+
+test('seguir a sugestão registra no diário uma vez por dia, com os valores do personal', async () => {
+  await clearSuggestions();
+  const own = await addFood(PERSONAL, 'Whey do personal');
+  const item = await suggest(PERSONAL, ALUNO, own.id, 30);
+  const [entry] = await follow(ALUNO, item, '2026-12-30', 30);
+  assert.deepEqual([entry.food_name, Number(entry.kcal), entry.user_id], ['Whey do personal', 60, ALUNO]);
+  assert.equal((await follow(ALUNO, item)).length, 0, 'tocar de novo não duplica');
+  assert.equal((await follow(ALUNO, item, '2026-12-31')).length, 1, 'no dia seguinte vale de novo');
+  assert.equal((await as(ALUNO, `select * from foods where id = $1`, [own.id])).length, 0, 'o alimento do personal continua só dele');
+  // Mudar ou apagar a sugestão preserva o que o aluno já registrou
+  await as(PERSONAL, `delete from suggestion_items where id = $1`, [item.id]);
+  const rows = await as(ALUNO, `select food_name, kcal, suggestion_id from diary_entries order by entry_date`);
+  assert.deepEqual(rows.map((r) => [r.food_name, Number(r.kcal), r.suggestion_id]), [
+    ['Whey do personal', 60, null],
+    ['Whey do personal', 200, null],
+  ]);
+});
+
+test('ninguém registra a sugestão feita para outra pessoa', async () => {
+  await clearSuggestions();
+  const item = await suggest(PERSONAL, ALUNO);
+  for (const user of [ALUNA, PERSONAL, ANA]) await assert.rejects(follow(user, item), { code: '23503' });
+});
+
+test('o personal não vê o diário nem o peso do aluno, só o nome e a meta', async () => {
+  await clearSuggestions();
+  await addEntry(ALUNO, RICE);
+  await as(ALUNO, `insert into weight_entries (entry_date, weight_kg) values ('2026-12-01', 80)`);
+  await as(ALUNO, `insert into goals (starts_on, kcal, carbs_pct, protein_pct, fat_pct) values ('2020-01-01', 1800, 50, 20, 30), ('2021-01-01', 2100, 50, 20, 30)`);
+  await suggest(PERSONAL, ALUNO, RICE, 100);
+  await suggest(PERSONAL, ALUNO, RICE, 100);
+  for (const table of ['diary_entries', 'weight_entries', 'goals', 'profiles']) {
+    assert.equal((await as(PERSONAL, `select * from ${table} where user_id = $1`, [ALUNO])).length, 0, table);
+  }
+  const students = await as(PERSONAL, `select * from my_students()`);
+  assert.deepEqual(
+    students.map((s) => ({ ...s, suggestion_kcal: s.suggestion_kcal && Number(s.suggestion_kcal) })),
+    [
+      { id: ALUNA, name: 'Aluna', goal_kcal: null, suggestion_kcal: null },
+      { id: ALUNO, name: 'Aluno', goal_kcal: 2100, suggestion_kcal: 256 },
+    ],
+  );
+  for (const user of [OUTRO_PERSONAL, ALUNO, ANA]) assert.deepEqual(await as(user, `select * from my_students()`), []);
+});
+
+test('copiar a sugestão só vale entre os próprios alunos e nunca mistura com uma que já existe', async () => {
+  await clearSuggestions();
+  const own = await addFood(PERSONAL, 'Panqueca');
+  await suggest(PERSONAL, ALUNO, own.id, 50);
+  await suggest(PERSONAL, ALUNO, RICE, 100);
+  await as(PERSONAL, `delete from foods where id = $1`, [own.id]);
+  const copy = (user: string, from: string, to: string) => as(user, `select copy_suggestion($1, $2)`, [from, to]);
+  const items = async (student: string) =>
+    (await db.query<any>(`select food_name, kcal, trainer_id from diario.suggestion_items where student_id = $1 order by created_at`, [student])).rows.map(
+      (r) => [r.food_name, Number(r.kcal), r.trainer_id],
+    );
+  await copy(OUTRO_PERSONAL, ALUNO, ALUNA);
+  await copy(ALUNA, ALUNO, ALUNA);
+  await copy(PERSONAL, ALUNO, EX_ALUNO);
+  assert.deepEqual([await items(ALUNA), await items(EX_ALUNO)], [[], []]);
+  const expected = [['Panqueca', 100, PERSONAL], ['Zzz de teste', 128, PERSONAL]];
+  await copy(PERSONAL, ALUNO, ALUNA);
+  await copy(PERSONAL, ALUNO, ALUNA);
+  assert.deepEqual(await items(ALUNA), expected);
+});
+
+test('quando o vínculo termina, a sugestão some para os dois e o diário do aluno fica', async () => {
+  await clearSuggestions();
+  const item = await suggest(PERSONAL, ALUNO);
+  await follow(ALUNO, item);
+  await db.query(`update public.trainer_students set status = 'ended' where student_id = $1`, [ALUNO]);
+  assert.equal((await as(ALUNO, `select * from suggestion_items`)).length, 0);
+  assert.equal((await as(PERSONAL, `select * from suggestion_items`)).length, 0);
+  await assert.rejects(follow(ALUNO, item, '2026-12-31'), { code: '23503' });
+  assert.equal((await as(ALUNO, `select * from diary_entries`)).length, 1);
+  await db.query(`update public.trainer_students set status = 'active' where student_id = $1`, [ALUNO]);
+});
+
+test('ninguém consulta o vínculo de outras pessoas', async () => {
+  const linked = async (user: string) => (await as(user, `select linked($1, $2) as v`, [PERSONAL, ALUNO]))[0].v;
+  assert.deepEqual([await linked(PERSONAL), await linked(ALUNO), await linked(ANA)], [true, true, false]);
+});
+
+test('excluir os dados apaga também as sugestões recebidas e as criadas', async () => {
+  await clearSuggestions();
+  const item = await suggest(PERSONAL, ALUNO);
+  await follow(ALUNO, item);
+  await suggest(PERSONAL, ALUNA);
+  const count = async () => (await db.query(`select 1 from diario.suggestion_items`)).rows.length;
+  await as(ALUNO, `select delete_account()`);
+  assert.equal(await count(), 1);
+  await as(PERSONAL, `select delete_account()`);
+  assert.equal(await count(), 0);
 });

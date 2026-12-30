@@ -12,7 +12,7 @@ import { color, size, space } from '../ui/theme';
 const TYPING_PAUSE_MS = 250;
 
 export default function Search() {
-  const params = useLocalSearchParams<{ day: string; meal: string }>();
+  const params = useLocalSearchParams<{ day?: string; student?: string; meal: string }>();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => {
