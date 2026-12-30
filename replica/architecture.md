@@ -1,6 +1,6 @@
 # Arquitetura: diário alimentar IF-APP
 
-Data: 2026-12-27. Situação: app ligado ao Supabase. As duas migrações foram aplicadas em 2026-12-29. Em 2026-12-30, no navegador, foram testados com conta real: login, cadastro inicial, busca, registrar, editar e excluir refeição, alimento próprio e peso. Faltam testar no celular, a criação de conta nova e a exclusão dos dados. A sugestão do personal está pronta e testada em demonstração; a migração dela (`20261230000000_sugestao_do_personal.sql`) ainda não foi aplicada no Supabase.
+Data: 2026-12-27. Situação: app ligado ao Supabase. As duas migrações foram aplicadas em 2026-12-29. Em 2026-12-30, no navegador, foram testados com conta real: login, cadastro inicial, busca, registrar, editar e excluir refeição, alimento próprio e peso. Faltam testar no celular, a criação de conta nova e a exclusão dos dados. A sugestão do personal (`20261230000000_sugestao_do_personal.sql`) foi aplicada em 2026-12-30 e testada no banco real com uma conta que é personal e aluna de si mesma; falta testar com duas contas diferentes.
 
 ## Tecnologia
 
