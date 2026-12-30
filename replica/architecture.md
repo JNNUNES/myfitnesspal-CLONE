@@ -1,6 +1,6 @@
 # Arquitetura: diário alimentar IF-APP
 
-Data: 2026-12-27. Situação: telas prontas no modo demonstração. As duas migrações foram aplicadas no Supabase em 2026-12-29; o app ainda não foi ligado a ele, e o login real não foi testado.
+Data: 2026-12-27. Situação: app ligado ao Supabase. As duas migrações foram aplicadas em 2026-12-29. Em 2026-12-30, no navegador, foram testados com conta real: login, cadastro inicial, busca, registrar, editar e excluir refeição, alimento próprio e peso. Faltam testar no celular, a criação de conta nova e a exclusão dos dados.
 
 ## Tecnologia
 
